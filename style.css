@@ -542,3 +542,305 @@ select:focus {
   }
 }
 
+/* =========================================
+   PROJECT T. — KNOWLEDGE WORLD MAP
+========================================= */
+
+.journey-map {
+  position: relative;
+  overflow: hidden;
+  padding: 25px 16px;
+  margin: 25px 0;
+  border: 1px solid rgba(112, 220, 166, .2);
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse at 20% 20%, rgba(32, 115, 77, .22), transparent 45%),
+    radial-gradient(ellipse at 85% 75%, rgba(35, 100, 105, .16), transparent 45%),
+    linear-gradient(145deg, #0b2117, #07140e);
+}
+
+.journey-map::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: .16;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(130, 220, 170, .12) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(130, 220, 170, .12) 1px, transparent 1px);
+  background-size: 34px 34px;
+  mask-image: linear-gradient(to bottom, black, transparent);
+}
+
+.journey-map-heading {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 30px;
+  color: #8eddb0;
+  font-size: 10px;
+  letter-spacing: 2px;
+}
+
+.journey-lesson {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  min-height: 100px;
+  padding: 12px 8px;
+}
+
+.journey-lesson::before {
+  content: "";
+  position: absolute;
+  left: 28px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    rgba(100, 190, 140, .3),
+    rgba(100, 190, 140, .3),
+    transparent
+  );
+}
+
+.journey-lesson:first-of-type::before {
+  top: 50%;
+}
+
+.journey-lesson:last-child::before {
+  bottom: 50%;
+}
+
+.journey-node {
+  position: relative;
+  z-index: 2;
+  width: 58px;
+  height: 58px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid rgba(130, 220, 170, .35);
+  background: #10291d;
+  color: #8bb99c;
+  font-size: 19px;
+  transition: .3s ease;
+}
+
+.journey-lesson.active .journey-node {
+  color: #d7ffe5;
+  border: 2px solid #8ce8b3;
+  background: radial-gradient(circle, #286344, #10291d);
+  box-shadow:
+    0 0 12px rgba(110, 235, 165, .5),
+    0 0 35px rgba(110, 235, 165, .18);
+  animation: knowledgePulse 2.8s infinite;
+}
+
+.journey-lesson.completed .journey-node {
+  color: #07140e;
+  background: #8ce8b3;
+  border-color: #b6ffcf;
+  box-shadow: 0 0 22px rgba(110, 235, 165, .3);
+}
+
+.journey-lesson-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 14px;
+  border: 1px solid rgba(130, 220, 170, .12);
+  border-radius: 14px;
+  background: rgba(15, 39, 27, .78);
+}
+
+.journey-lesson-info strong {
+  color: #d6f6e2;
+  font-size: 14px;
+}
+
+.journey-lesson-info span,
+.journey-mini-progress {
+  color: #91b9a0;
+  font-size: 11px;
+}
+
+.journey-lesson.locked .journey-lesson-info {
+  opacity: .48;
+}
+
+.journey-lesson.active .journey-lesson-info {
+  border-color: rgba(130, 220, 170, .4);
+  background: rgba(27, 67, 45, .8);
+}
+
+.journey-lesson.completed .journey-lesson-info {
+  border-color: rgba(130, 220, 170, .28);
+}
+
+.journey-mini-progress {
+  color: #83d6a5;
+}
+
+@keyframes knowledgePulse {
+  0%, 100% {
+    box-shadow: 0 0 12px rgba(110, 235, 165, .35);
+  }
+  50% {
+    box-shadow: 0 0 28px rgba(110, 235, 165, .65);
+  }
+}
+
+/* CHECKPOINT EXPERIENCE */
+
+.journey-current {
+  position: relative;
+  overflow: hidden;
+  padding: 23px;
+  margin-top: 25px;
+  border: 1px solid rgba(130, 220, 170, .25);
+  border-radius: 22px;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(44, 125, 86, .2), transparent 50%),
+    #0d2117;
+}
+
+.journey-checkpoint-label {
+  display: inline-block;
+  margin-bottom: 15px;
+  color: #8ce8b3;
+  font-size: 10px;
+  letter-spacing: 2px;
+}
+
+.journey-learning-content {
+  margin: 18px 0;
+  padding: 15px;
+  border: 1px solid rgba(130, 220, 170, .2);
+  border-radius: 13px;
+  background: rgba(25, 55, 39, .55);
+}
+
+.journey-learning-content summary {
+  cursor: pointer;
+  color: #b6f3cd;
+  font-weight: 600;
+}
+
+.journey-content-text {
+  margin-top: 15px;
+  color: #c2d8ca;
+  line-height: 1.8;
+  white-space: pre-wrap;
+}
+
+.journey-question {
+  margin: 20px 0;
+}
+
+.journey-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0;
+  padding: 15px;
+  border: 1px solid rgba(130, 220, 170, .2);
+  border-radius: 13px;
+  background: rgba(20, 48, 33, .85);
+  color: #d7f0df;
+  text-align: left;
+  cursor: pointer;
+  transition: .2s ease;
+}
+
+.journey-option:hover {
+  border-color: #8ce8b3;
+  background: rgba(36, 82, 54, .9);
+  transform: translateX(3px);
+}
+
+.journey-option-letter {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: rgba(130, 220, 170, .15);
+  color: #a9edc3;
+  font-size: 12px;
+}
+
+.journey-feedback {
+  padding: 20px;
+  margin-top: 20px;
+  border: 1px solid rgba(130, 220, 170, .25);
+  border-radius: 17px;
+  background: rgba(24, 58, 39, .75);
+}
+
+.journey-success {
+  text-align: center;
+  border-color: rgba(140, 232, 179, .5);
+  box-shadow: 0 0 28px rgba(110, 235, 165, .1);
+}
+
+.journey-earned-xp {
+  margin: 18px 0;
+  color: #a8f3c1;
+  font-size: 25px;
+  font-weight: bold;
+  text-shadow: 0 0 18px rgba(110, 235, 165, .4);
+}
+
+.journey-complete {
+  text-align: center;
+  padding: 35px 20px;
+}
+
+.journey-complete strong {
+  display: block;
+  margin-top: 15px;
+  color: #a8f3c1;
+}
+
+.journey-question select {
+  width: 100%;
+  margin: 10px 0;
+  padding: 13px;
+  border: 1px solid rgba(130, 220, 170, .25);
+  border-radius: 10px;
+  background: #10291d;
+  color: #e0f6e8;
+}
+
+@media (max-width: 480px) {
+  .journey-map {
+    padding: 20px 10px;
+  }
+
+  .journey-node {
+    width: 48px;
+    height: 48px;
+  }
+
+  .journey-lesson::before {
+    left: 23px;
+  }
+
+  .journey-current {
+    padding: 17px;
+  }
+}
+
+
+
