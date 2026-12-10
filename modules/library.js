@@ -6,7 +6,8 @@ import {
   makeId
 } from "./database.js";
 
-// PDF.js wird bei Bedarf geladen
+const AI_URL = "https://project-t-ai.trinitysturm26.workers.dev/";
+
 let pdfjsLibrary = null;
 
 async function loadPDFLibrary() {
@@ -76,18 +77,15 @@ async function openLibrary(subjectId) {
               ${script.extractedText ? "Text erneut auslesen" : "Text erkennen"}
             </button>
 
-            <button data-script-action="rename" data-id="${script.id}">
-              Rename
-            </button>
-
-            <button data-script-action="delete" data-id="${script.id}">
-              Delete
-            </button>
-
             ${
               script.extractedText
                 ? `
+                  <button data-script-action="generate-report" data-id="${script.id}">
+                    ${script.learningReport ? "Lernbericht erneuern" : "Lernbericht erstellen"}
+                  </button>
+
                   <p>✓ Text erkannt – ${script.pageCount || "?"} Seiten</p>
+
                   <details>
                     <summary>Textvorschau anzeigen</summary>
                     <pre class="extracted-preview">${escapeHTML(
@@ -95,9 +93,37 @@ async function openLibrary(subjectId) {
                     )}</pre>
                     <p>Gesamter erkannter Text: ${script.extractedText.length} Zeichen</p>
                   </details>
+
+                  ${
+                    script.learningReport
+                      ? `
+                        <details>
+                          <summary>📖 Lernbericht ansehen</summary>
+                          <p class="small-note">
+                            Erstellt: ${escapeHTML(
+                              script.learningReportAt
+                                ? new Date(script.learningReportAt).toLocaleString("de-DE")
+                                : "Datum unbekannt"
+                            )}
+                          </p>
+                          <div style="white-space:pre-wrap; line-height:1.6;">${escapeHTML(
+                            script.learningReport
+                          )}</div>
+                        </details>
+                      `
+                      : ""
+                  }
                 `
                 : `<p>Noch kein Text ausgelesen.</p>`
             }
+
+            <button data-script-action="rename" data-id="${script.id}">
+              Rename
+            </button>
+
+            <button data-script-action="delete" data-id="${script.id}">
+              Delete
+            </button>
           </div>
         `).join("")}
       </div>
@@ -125,7 +151,8 @@ async function openLibrary(subjectId) {
           file,
           uploadedAt: new Date().toISOString(),
           extractedText: "",
-          pageCount: 0
+          pageCount: 0,
+          learningReport: ""
         });
       }
 
@@ -198,8 +225,114 @@ async function openLibrary(subjectId) {
 
         } catch (error) {
           console.error(error);
+          status.textContent = "Fehler beim Auslesen: " + error.message;
+          button.disabled = false;
+          button.textContent = "Erneut versuchen";
+        }
+      }
+
+      if (action === "generate-report") {
+        const status = document.getElementById("library-status");
+
+        button.disabled = true;
+        button.textContent = "Lernbericht wird erstellt ...";
+        status.textContent =
+          "Gemini analysiert dein Skript. Das kann einen Moment dauern.";
+
+        try {
+          if (!script.extractedText || !script.extractedText.trim()) {
+            throw new Error("Bitte lies zuerst den PDF-Text aus.");
+          }
+
+          if (script.extractedText.length > 75000) {
+            throw new Error(
+              "Dieses Skript ist für einen einzelnen KI-Aufruf zu lang. Wir werden dafür eine Aufteilung in mehrere Abschnitte ergänzen."
+            );
+          }
+
+          const prompt = `
+Du bist der wissenschaftliche Lernassistent von Project T.
+Erstelle einen kompakten, aber vollständigen und klausurorientierten Lernbericht.
+
+FACH: ${subject.name}
+SKRIPT: ${script.name}
+
+AUFBAU DES LERNBERICHTS:
+
+1. Inhaltsübersicht
+Beginne mit einer kurzen Gliederung der Themen.
+
+2. Lernbericht
+Erkläre alle fachlich relevanten Inhalte aus dem Skript.
+Verwende klare Überschriften und sinnvolle Unterüberschriften.
+Erkläre schwierige Sachverhalte in einfacher deutscher Sprache.
+Nenne die korrekten wissenschaftlichen Fachbegriffe und definiere sie.
+Berücksichtige Definitionen, Formeln, Reaktionsgleichungen,
+Mechanismen, Abläufe, Zusammenhänge und Beispiele.
+Erkläre Ursache und Wirkung sowie wichtige Prozessschritte.
+Nutze kurze Absätze und übersichtliche Stichpunkte.
+
+3. Klausurwissen
+Hebe wichtige Definitionen, Formeln, Zusammenhänge und typische
+Verständnisfragen hervor.
+
+4. Zusammenfassung
+Fasse die wichtigsten Erkenntnisse am Ende kompakt zusammen.
+
+WICHTIGE REGELN:
+- Verwende ausschließlich Informationen aus dem bereitgestellten Skript.
+- Lasse keine fachlich relevanten Themen aus.
+- Erfinde keine zusätzlichen Inhalte, Formeln oder Beispiele.
+- Wenn eine Information im Text nicht eindeutig ist, kennzeichne das.
+- Behalte wichtige Fachbegriffe und ihre korrekte Schreibweise bei.
+- Schreibe verständlich, aber wissenschaftlich korrekt.
+- Vermeide lange Einleitungen und unnötige Wiederholungen.
+- Der Lernbericht soll zum Verstehen und zur Klausurvorbereitung dienen.
+- Antworte vollständig auf Deutsch.
+
+ORIGINALTEXT DES SKRIPTS:
+
+${script.extractedText}
+`;
+
+          const response = await fetch(AI_URL, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ prompt })
+          });
+
+          const result = await response.json();
+
+          if (!response.ok) {
+            throw new Error(
+              result.details || result.error || "Gemini request failed."
+            );
+          }
+
+          if (!result.answer || !result.answer.trim()) {
+            throw new Error("Gemini hat keinen Lernbericht zurückgegeben.");
+          }
+
+          script.learningReport = result.answer;
+          script.learningReportAt = new Date().toISOString();
+
+          await putRecord("scripts", script);
+
+          await openLibrary(subjectId);
+
+          const newStatus = document.getElementById("library-status");
+          if (newStatus) {
+            newStatus.textContent =
+              "Dein Lernbericht wurde erstellt und gespeichert!";
+          }
+
+        } catch (error) {
+          console.error(error);
           status.textContent =
-            "Fehler beim Auslesen: " + error.message;
+            "Fehler beim Erstellen des Lernberichts: " + error.message;
+
           button.disabled = false;
           button.textContent = "Erneut versuchen";
         }
