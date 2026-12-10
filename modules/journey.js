@@ -61,7 +61,6 @@ export function initJourney() {
           button.dataset.checkpointId
         );
       }
-
     } catch (error) {
       console.error(error);
       alert("Es ist ein Fehler aufgetreten: " + error.message);
@@ -80,6 +79,67 @@ export function initJourney() {
       }
     }
   });
+}
+
+/* =====================================
+   DATE + DAILY XP + STREAK
+===================================== */
+
+function getLocalDateKey(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
+async function recordStudyXP(subjectId, amount) {
+  const today = getLocalDateKey();
+
+  let record = (await getAll("progress"))
+    .find(item => item.subjectId === subjectId);
+
+  if (!record) {
+    record = {
+      id: makeId(),
+      subjectId,
+      dailyGoal: 20,
+      dailyXP: 0,
+      dailyDate: null,
+      lastStudyDate: null,
+      streak: 0,
+      studiedDates: []
+    };
+  }
+
+  if (!Array.isArray(record.studiedDates)) {
+    record.studiedDates = [];
+  }
+
+  if (record.dailyDate !== today) {
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+
+    const yesterdayKey = getLocalDateKey(yesterday);
+
+    if (record.lastStudyDate === yesterdayKey) {
+      record.streak = (record.streak || 0) + 1;
+    } else if (record.lastStudyDate !== today) {
+      record.streak = 1;
+    }
+
+    record.dailyXP = 0;
+    record.dailyDate = today;
+  }
+
+  record.dailyXP = (record.dailyXP || 0) + amount;
+  record.lastStudyDate = today;
+
+  if (!record.studiedDates.includes(today)) {
+    record.studiedDates.push(today);
+  }
+
+  await putRecord("progress", record);
 }
 
 /* =====================================
@@ -354,7 +414,6 @@ ${source}
       .filter(item => item.courseId === activeCourseId);
 
     const oldCheckpointIds = existingCheckpoints.map(item => item.id);
-
     const attempts = await getAll("attempts");
 
     for (const attempt of attempts) {
@@ -398,13 +457,14 @@ ${source}
 
       for (let i = 0; i < item.checkpoints.length; i++) {
         const question = item.checkpoints[i];
+        const order = globalOrder++;
 
         await putRecord("checkpoints", {
           id: makeId(),
           courseId: activeCourseId,
           lessonId,
           lessonOrder: lessonIndex,
-          order: globalOrder++,
+          order,
           type: "learning",
           title: question.title || `Learning Checkpoint ${i + 1}`,
           question: question.question,
@@ -412,17 +472,19 @@ ${source}
           correctIndex: question.correctIndex,
           explanation: question.explanation,
           xp: 10,
-          status: globalOrder === 1 ? "available" : "locked",
+          status: order === 0 ? "available" : "locked",
           completed: false
         });
       }
+
+      const examOrder = globalOrder++;
 
       await putRecord("checkpoints", {
         id: makeId(),
         courseId: activeCourseId,
         lessonId,
         lessonOrder: lessonIndex,
-        order: globalOrder++,
+        order: examOrder,
         type: "exam",
         title: "Exam Gate",
         description: "Bestehe die Prüfung, um die nächste Lektion freizuschalten.",
@@ -902,9 +964,12 @@ async function answerCheckpoint(answerIndex, checkpointId) {
     const course = (await getAll("courses"))
       .find(item => item.id === activeCourseId);
 
-    course.xp = (course.xp || 0) + (checkpoint.xp || 10);
+    const earnedXP = checkpoint.xp || 10;
+
+    course.xp = (course.xp || 0) + earnedXP;
     await putRecord("courses", course);
 
+    await recordStudyXP(activeSubjectId, earnedXP);
     await unlockNext(checkpoint);
   }
 
@@ -976,9 +1041,12 @@ async function submitExam(form) {
     const course = (await getAll("courses"))
       .find(item => item.id === activeCourseId);
 
-    course.xp = (course.xp || 0) + (checkpoint.xp || 50);
+    const earnedXP = checkpoint.xp || 50;
+
+    course.xp = (course.xp || 0) + earnedXP;
     await putRecord("courses", course);
 
+    await recordStudyXP(activeSubjectId, earnedXP);
     await unlockNext(checkpoint);
   }
 
