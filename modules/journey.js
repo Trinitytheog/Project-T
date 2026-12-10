@@ -337,7 +337,7 @@ ${source}
 
     validateJourney(generated);
 
-    // Erst nach erfolgreicher Prüfung werden alte Daten ersetzt.
+    // Alte Daten erst nach erfolgreicher Prüfung ersetzen.
     const existingLessons = (await getAll("lessons"))
       .filter(item => item.courseId === activeCourseId);
 
@@ -475,9 +475,7 @@ function validateJourney(data) {
       !Array.isArray(lesson.examQuestions) ||
       lesson.examQuestions.length < 2
     ) {
-      throw new Error(
-        "Eine Lektion enthält unvollständige Daten."
-      );
+      throw new Error("Eine Lektion enthält unvollständige Daten.");
     }
 
     for (const question of lesson.checkpoints) {
@@ -500,9 +498,7 @@ function validateQuestion(question) {
     question.correctIndex < 0 ||
     question.correctIndex > 3
   ) {
-    throw new Error(
-      "Eine KI-Frage hat ein ungültiges Format."
-    );
+    throw new Error("Eine KI-Frage hat ein ungültiges Format.");
   }
 }
 
@@ -638,17 +634,19 @@ async function renderJourney() {
       </div>
 
       ${
-        current && currentLesson
-          ? renderCurrentCheckpoint(current, currentLesson)
-          : `
-            <div class="journey-intro journey-complete">
-              <div class="journey-orb">✦</div>
-              <p class="journey-eyebrow">MISSION COMPLETED</p>
-              <h3>Learning Journey abgeschlossen!</h3>
-              <p>Du hast alle Lektionen dieser Knowledge World gemeistert.</p>
-              <strong>Gesammelte XP: ${course?.xp || 0}</strong>
-            </div>
-          `
+        feedback && (feedback.correct || feedback.passed)
+          ? renderSuccessFeedback(feedback)
+          : current && currentLesson
+            ? renderCurrentCheckpoint(current, currentLesson)
+            : `
+              <div class="journey-intro journey-complete">
+                <div class="journey-orb">✦</div>
+                <p class="journey-eyebrow">MISSION COMPLETED</p>
+                <h3>Learning Journey abgeschlossen!</h3>
+                <p>Du hast alle Lektionen dieser Knowledge World gemeistert.</p>
+                <strong>Gesammelte XP: ${course?.xp || 0}</strong>
+              </div>
+            `
       }
 
     </section>
@@ -666,11 +664,7 @@ function renderCurrentCheckpoint(checkpoint, lesson) {
     <div class="journey-current">
 
       <span class="journey-checkpoint-label">
-        ${
-          isExam
-            ? "✦ EXAM GATE"
-            : "◉ LEARNING CHECKPOINT"
-        }
+        ${isExam ? "✦ EXAM GATE" : "◉ LEARNING CHECKPOINT"}
       </span>
 
       <h3>${escapeHTML(lesson.title)}</h3>
@@ -698,6 +692,51 @@ function renderCurrentCheckpoint(checkpoint, lesson) {
 }
 
 /* =====================================
+   SUCCESS SCREEN
+===================================== */
+
+function renderSuccessFeedback(result) {
+  return `
+    <div class="journey-feedback journey-success">
+
+      <div class="journey-orb">✦</div>
+
+      <p class="journey-eyebrow">CHECKPOINT COMPLETED</p>
+
+      <h3>✓ ${escapeHTML(result.title || "Geschafft!")}</h3>
+
+      ${
+        result.score !== undefined
+          ? `<p>Dein Prüfungsergebnis: <strong>${result.score}%</strong></p>`
+          : ""
+      }
+
+      ${
+        result.explanation
+          ? `<p>${escapeHTML(result.explanation)}</p>`
+          : ""
+      }
+
+      ${
+        result.message
+          ? `<p>${escapeHTML(result.message)}</p>`
+          : ""
+      }
+
+      <div class="journey-earned-xp">
+        +${result.xp || 0} XP
+      </div>
+
+      <button class="primary-button"
+        data-journey-action="continue">
+        Weiter auf deiner Lernreise →
+      </button>
+
+    </div>
+  `;
+}
+
+/* =====================================
    LEARNING QUESTION
 ===================================== */
 
@@ -706,9 +745,7 @@ function renderQuestion(checkpoint) {
     return `
       <div class="journey-feedback">
 
-        <h3>
-          ${feedback.correct ? "✓ Richtig!" : "Noch nicht ganz!"}
-        </h3>
+        <h3>Noch nicht ganz!</h3>
 
         <p>
           ${escapeHTML(checkpoint.explanation)}
@@ -716,11 +753,7 @@ function renderQuestion(checkpoint) {
 
         <button class="primary-button"
           data-journey-action="continue">
-          ${
-            feedback.correct
-              ? "Weiter zum nächsten Checkpoint →"
-              : "Noch einmal versuchen"
-          }
+          Noch einmal versuchen
         </button>
 
       </div>
@@ -760,13 +793,7 @@ function renderExam(checkpoint) {
     return `
       <div class="journey-feedback">
 
-        <h3>
-          ${
-            feedback.passed
-              ? "✓ Prüfung bestanden!"
-              : "Prüfung noch nicht bestanden"
-          }
-        </h3>
+        <h3>Prüfung noch nicht bestanden</h3>
 
         <p>
           ${feedback.score}% richtig.
@@ -775,13 +802,7 @@ function renderExam(checkpoint) {
 
         <button class="primary-button"
           data-journey-action="continue">
-
-          ${
-            feedback.passed
-              ? "Weiter zur nächsten Lektion →"
-              : "Prüfung wiederholen"
-          }
-
+          Prüfung wiederholen
         </button>
 
       </div>
@@ -796,7 +817,7 @@ function renderExam(checkpoint) {
 
     <form id="exam-form">
 
-      ${ (checkpoint.questions || []).map((question, index) => `
+      ${(checkpoint.questions || []).map((question, index) => `
         <div class="journey-question">
 
           <strong>
@@ -870,7 +891,10 @@ async function answerCheckpoint(answerIndex, checkpointId) {
 
   feedback = {
     checkpointId: checkpoint.id,
-    correct
+    correct,
+    title: checkpoint.title,
+    explanation: checkpoint.explanation,
+    xp: checkpoint.xp || 10
   };
 
   await renderJourney();
@@ -892,6 +916,10 @@ async function submitExam(form) {
   if (!checkpoint) return;
 
   const questions = checkpoint.questions || [];
+
+  if (!questions.length) {
+    throw new Error("Dieses Exam Gate enthält keine Fragen.");
+  }
 
   const answers = questions.map((question, index) => {
     const value = form.elements[`answer-${index}`]?.value;
@@ -947,6 +975,8 @@ async function submitExam(form) {
     checkpointId: checkpoint.id,
     passed,
     score,
+    title: checkpoint.title,
+    xp: passed ? (checkpoint.xp || 50) : 0,
     message: passed
       ? "Die nächste Lektion wurde freigeschaltet."
       : "Wiederhole die Lektion und versuche es erneut."
