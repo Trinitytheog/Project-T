@@ -5,19 +5,18 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#07130f">
-
   <title>Project T. — The Living Lab</title>
-
   <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
-
   <div id="app">
     <div id="intro-screen">
       <h1>Project T.</h1>
-      <p>A living space for curious minds.
-      Grow your knowledge, one connection at a time.</p>
+      <p>
+        A living space for curious minds.
+        Grow your knowledge, one connection at a time.
+      </p>
       <button id="enter-lab">Enter the lab</button>
     </div>
 
@@ -36,7 +35,13 @@
     </main>
   </div>
 
-  <script type="module" src="app.js"></script>
+  <script>
+    document.getElementById("enter-lab").addEventListener("click", () => {
+      document.getElementById("intro-screen").hidden = true;
+      document.getElementById("dashboard").hidden = false;
+    });
+  </script>
 
+  <script type="module" src="app.js"></script>
 </body>
 </html>
