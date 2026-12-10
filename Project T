@@ -1,0 +1,1826 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#07130f">
+<title>Project T. — The Living Lab</title>
+
+<style>
+:root{
+  --bg:#07130f;
+  --panel:#12271d;
+  --panel2:#1c392a;
+  --green:#b7f5c5;
+  --mint:#78dca0;
+  --muted:#a4b9aa;
+  --line:rgba(183,245,197,.18);
+  --cream:#f0f5e9;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;min-height:100vh;color:var(--cream);
+  background:
+  radial-gradient(ellipse at 18% 15%,rgba(35,100,65,.28),transparent 40%),
+  radial-gradient(ellipse at 85% 80%,rgba(25,82,61,.2),transparent 45%),
+  var(--bg);
+  font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+button,input,textarea{font:inherit}
+button{cursor:pointer}
+.ambient{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+.ambient:before,.ambient:after{
+  content:"";position:absolute;width:42vw;height:42vw;
+  min-width:280px;min-height:280px;border-radius:50%;
+  filter:blur(80px);opacity:.12;
+  animation:drift 16s ease-in-out infinite alternate
+}
+.ambient:before{top:-12%;left:-10%;background:#58e68a}
+.ambient:after{right:-12%;bottom:-15%;background:#238d68;animation-delay:-7s}
+.page{position:relative;z-index:1}
+
+.intro{
+  min-height:100svh;display:grid;place-items:center;padding:48px 24px;
+  position:relative;overflow:hidden
+}
+.intro-inner{width:min(100%,960px);text-align:center;position:relative;z-index:2}
+.eyebrow{
+  display:inline-flex;align-items:center;gap:10px;padding:9px 14px;
+  border:1px solid var(--line);border-radius:999px;color:var(--green);
+  background:rgba(12,31,22,.55);font-size:11px;letter-spacing:.2em;
+  text-transform:uppercase
+}
+.status-dot{
+  width:7px;height:7px;border-radius:50%;background:#8cf6a6;
+  box-shadow:0 0 14px #8cf6a6;animation:pulse 2s infinite
+}
+h1{
+  margin:26px 0 12px;font-size:clamp(52px,10vw,112px);
+  line-height:.95;letter-spacing:-.075em;font-weight:650
+}
+h1 span{
+  display:block;color:var(--green);font-family:Georgia,serif;
+  font-style:italic;font-weight:400
+}
+.intro-copy{
+  max-width:560px;margin:24px auto 30px;color:var(--muted);
+  font-size:clamp(15px,2vw,18px);line-height:1.8
+}
+.enter-button{
+  display:inline-flex;align-items:center;gap:24px;padding:16px 21px;
+  min-width:190px;justify-content:center;
+  border:1px solid rgba(183,245,197,.55);border-radius:999px;
+  color:#07130f;background:var(--green);font-weight:700;
+  box-shadow:0 0 35px rgba(120,220,160,.18);transition:.2s
+}
+.enter-button:hover{transform:translateY(-3px);box-shadow:0 0 48px rgba(120,220,160,.35)}
+.intro-note{margin-top:16px;color:#789182;font-size:12px;letter-spacing:.08em}
+.root-art{
+  position:absolute;width:min(850px,100vw);height:510px;left:50%;top:50%;
+  transform:translate(-50%,-42%);opacity:.34;pointer-events:none
+}
+.root-art path{
+  fill:none;stroke:#70d994;stroke-width:1.2;stroke-linecap:round;
+  stroke-dasharray:6 9;animation:rootflow 24s linear infinite
+}
+.root-art circle{
+  fill:#b7f5c5;filter:drop-shadow(0 0 8px #8cf6a6);animation:pulse 3s infinite
+}
+
+.app{display:none;min-height:100vh;padding:26px clamp(16px,5vw,70px) 70px;animation:reveal .5s ease}
+.app.visible{display:block}
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;gap:15px;
+  padding-bottom:20px;border-bottom:1px solid var(--line)
+}
+.brand{display:flex;align-items:center;gap:12px;font-weight:700;letter-spacing:.06em}
+.brand-mark{
+  display:grid;place-items:center;width:38px;height:38px;
+  border:1px solid var(--line);border-radius:13px;
+  color:var(--green);background:var(--panel);font-size:21px
+}
+.topbar-note{color:var(--muted);font-size:11px;letter-spacing:.14em;text-transform:uppercase}
+.top-actions{display:flex;gap:8px;align-items:center}
+.small-button,.back-button,.add-button{
+  padding:10px 14px;border:1px solid var(--line);border-radius:999px;
+  color:var(--green);background:rgba(18,39,29,.8)
+}
+.small-button:hover,.back-button:hover,.add-button:hover{background:var(--panel2)}
+.hero{padding:clamp(42px,7vw,78px) 0 38px}
+.section-label{color:var(--mint);font-size:11px;letter-spacing:.2em;text-transform:uppercase}
+.hero h2{
+  margin:12px 0;font-size:clamp(38px,6vw,65px);
+  line-height:1.03;letter-spacing:-.06em;font-weight:600
+}
+.hero h2 em,.view-heading h2 em{
+  color:var(--green);font-family:Georgia,serif;font-weight:400
+}
+.hero p{max-width:510px;color:var(--muted);line-height:1.7}
+.section-heading{
+  display:flex;align-items:center;justify-content:space-between;
+  gap:18px;margin:12px 0 20px
+}
+.section-heading h3{margin:0;font-size:18px}
+.section-heading p{margin:5px 0 0;color:var(--muted);font-size:13px}
+.subject-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.subject-card{
+  min-height:190px;position:relative;overflow:hidden;display:flex;
+  flex-direction:column;align-items:flex-start;justify-content:space-between;
+  padding:22px;border:1px solid var(--line);border-radius:22px;
+  text-align:left;color:var(--cream);
+  background:linear-gradient(145deg,rgba(28,57,42,.88),rgba(11,28,20,.82));
+  transition:transform .2s,border-color .2s
+}
+.subject-card:hover{transform:translateY(-5px);border-color:rgba(183,245,197,.55)}
+.subject-card:after{
+  content:"";position:absolute;width:170px;height:170px;right:-80px;bottom:-90px;
+  border:1px solid rgba(183,245,197,.15);border-radius:50%;
+  box-shadow:0 0 0 18px rgba(183,245,197,.025),0 0 0 38px rgba(183,245,197,.02);
+  pointer-events:none
+}
+.subject-icon{
+  font-size:38px;line-height:1;margin-bottom:25px;
+  filter:drop-shadow(0 0 12px rgba(183,245,197,.2))
+}
+.subject-card h4{margin:0;font-size:21px;font-weight:600}
+.card-footer{
+  display:flex;align-items:center;justify-content:space-between;width:100%;
+  margin-top:22px;color:var(--green);font-size:11px;
+  letter-spacing:.1em;text-transform:uppercase
+}
+.card-arrow{font-size:20px}
+.card-tools{position:absolute;top:13px;right:13px;z-index:2;display:flex;gap:5px}
+.icon-button{
+  width:30px;height:30px;border:1px solid var(--line);border-radius:50%;
+  color:var(--green);background:rgba(7,19,15,.8)
+}
+.icon-button:hover{background:var(--panel2)}
+.empty-state{
+  grid-column:1/-1;padding:35px 20px;text-align:center;
+  border:1px dashed var(--line);border-radius:20px;color:var(--muted)
+}
+.empty-state strong{display:block;margin-bottom:8px;color:var(--green)}
+
+.view{display:none;animation:reveal .4s ease}
+.view.active{display:block}
+.view-heading{padding:36px 0 25px}
+.view-heading h2{margin:12px 0;font-size:clamp(34px,6vw,54px);letter-spacing:-.05em}
+.view-heading p{color:var(--muted);line-height:1.6}
+.subject-title-row{display:flex;align-items:center;gap:15px}
+.subject-title-icon{font-size:44px}
+.view-section{margin:30px 0}
+.view-section-title{
+  display:flex;align-items:center;justify-content:space-between;
+  gap:12px;margin-bottom:14px
+}
+.view-section-title h3{margin:0;font-size:18px}
+.upload-zone{
+  display:flex;align-items:center;justify-content:center;flex-direction:column;
+  gap:10px;min-height:145px;padding:24px;
+  border:1px dashed rgba(183,245,197,.35);border-radius:20px;
+  background:rgba(18,39,29,.48);text-align:center;color:var(--muted)
+}
+.upload-zone .upload-icon{font-size:30px;color:var(--green)}
+.upload-zone strong{color:var(--cream)}
+.upload-zone button{margin-top:5px}
+.script-list{display:grid;gap:10px}
+.script-item{
+  display:flex;align-items:center;gap:13px;padding:15px;
+  border:1px solid var(--line);border-radius:16px;
+  background:rgba(18,39,29,.72)
+}
+.pdf-icon{
+  display:grid;place-items:center;flex:0 0 42px;height:46px;
+  border-radius:12px;background:rgba(183,70,70,.12);
+  color:#ffaaaa;font-size:12px;font-weight:800
+}
+.script-info{flex:1;min-width:0}
+.script-info strong{display:block;overflow-wrap:anywhere;font-size:14px}
+.script-info small{display:block;margin-top:5px;color:var(--muted);font-size:11px}
+.script-actions{display:flex;gap:6px;flex-wrap:wrap}
+.script-actions button{
+  padding:8px 10px;border:1px solid var(--line);border-radius:10px;
+  color:var(--green);background:transparent;font-size:12px
+}
+.script-actions button:hover{background:var(--panel2)}
+.feature-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.feature-card{
+  padding:20px;border:1px solid var(--line);border-radius:18px;
+  background:rgba(18,39,29,.55)
+}
+.feature-card .feature-icon{font-size:25px;color:var(--green)}
+.feature-card h4{margin:12px 0 6px}
+.feature-card p{margin:0;color:var(--muted);font-size:12px;line-height:1.5}
+.coming-soon{
+  display:inline-block;margin-top:12px;color:#8da896;
+  font-size:10px;letter-spacing:.12em;text-transform:uppercase
+}
+#flashcardsTool{cursor:pointer;transition:.2s}
+#flashcardsTool:hover{transform:translateY(-4px);border-color:rgba(183,245,197,.55)}
+textarea{
+  width:100%;padding:13px;border:1px solid var(--line);border-radius:12px;
+  outline:none;color:var(--cream);background:#030e08;font:inherit;resize:vertical
+}
+textarea:focus{border-color:rgba(183,245,197,.65)}
+.study-card{
+  min-height:190px;padding:25px;border:1px solid var(--line);
+  border-radius:20px;background:linear-gradient(145deg,rgba(28,57,42,.8),rgba(11,28,20,.9))
+}
+.study-question{font-size:23px;line-height:1.5;margin:25px 0}
+.study-answer{
+  padding:18px;margin:15px 0;border-radius:14px;
+  background:rgba(120,220,160,.1);line-height:1.7;white-space:pre-wrap
+}
+.rating-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.rating-grid button{
+  padding:12px 7px;border:1px solid var(--line);border-radius:12px;
+  color:var(--green);background:rgba(18,39,29,.8)
+}
+.rating-grid button:hover{background:var(--panel2)}
+
+/* LEARNING JOURNEY */
+.journey-shell{
+  position:relative;overflow:hidden;padding:24px 18px 30px;
+  border:1px solid rgba(120,220,160,.22);border-radius:25px;
+  background:
+    radial-gradient(ellipse at 50% 30%,rgba(51,125,79,.16),transparent 65%),
+    linear-gradient(145deg,rgba(18,39,29,.85),rgba(5,19,13,.92));
+}
+.journey-shell:before,.journey-shell:after{
+  content:"";position:absolute;border:1px solid rgba(120,220,160,.07);
+  border-radius:50%;pointer-events:none
+}
+.journey-shell:before{width:330px;height:330px;right:-190px;top:-180px}
+.journey-shell:after{width:260px;height:260px;left:-180px;bottom:-150px}
+.journey-top{
+  position:relative;z-index:1;display:flex;justify-content:space-between;
+  align-items:flex-start;gap:12px;margin-bottom:16px
+}
+.journey-top h3{margin:7px 0 4px;font-size:22px}
+.journey-top p{margin:0;color:var(--muted);font-size:12px}
+.journey-progress{
+  height:5px;background:rgba(183,245,197,.1);
+  border-radius:99px;overflow:hidden;margin:17px 0 5px
+}
+.journey-progress span{
+  display:block;height:100%;width:0%;
+  background:linear-gradient(90deg,#4fae77,#b7f5c5);
+  border-radius:99px;transition:width .6s ease
+}
+.journey-progress-label{
+  display:flex;justify-content:space-between;color:var(--muted);font-size:10px
+}
+.journey-map{
+  position:relative;z-index:1;max-width:570px;margin:18px auto 0;
+  min-height:350px;padding:8px 0
+}
+.journey-path{
+  position:absolute;inset:0;width:100%;height:100%;
+  pointer-events:none;overflow:visible
+}
+.journey-path path{
+  fill:none;stroke:rgba(120,220,160,.2);stroke-width:3;
+  stroke-linecap:round;stroke-dasharray:5 10
+}
+.journey-path .path-done{
+  stroke:#78dca0;stroke-width:3;stroke-dasharray:5 8;
+  filter:drop-shadow(0 0 5px rgba(120,220,160,.55))
+}
+.journey-node{
+  position:relative;z-index:2;display:flex;align-items:center;gap:12px;
+  width:100%;min-height:62px;margin:0 0 17px;
+  border:0;background:transparent;color:var(--cream);text-align:left;
+  transition:transform .2s
+}
+.journey-node:nth-of-type(even){padding-left:12%}
+.journey-node:nth-of-type(odd){padding-left:42%}
+.journey-node:hover:not(:disabled){transform:translateY(-3px)}
+.node-orb{
+  display:grid;place-items:center;flex:0 0 48px;height:48px;
+  border:1px solid rgba(183,245,197,.2);border-radius:50%;
+  color:#7c9887;background:#0b1c13;
+  box-shadow:0 0 0 7px rgba(120,220,160,.035);
+  font-size:17px;transition:.3s
+}
+.journey-node.done .node-orb{
+  color:#07130f;background:var(--mint);border-color:var(--green);
+  box-shadow:0 0 15px rgba(120,220,160,.4),0 0 0 7px rgba(120,220,160,.08)
+}
+.journey-node.current .node-orb{
+  color:#07130f;background:var(--green);border-color:#d6ffe0;
+  box-shadow:0 0 0 7px rgba(120,220,160,.1),0 0 25px rgba(120,220,160,.4);
+  animation:nodePulse 2.8s ease-in-out infinite
+}
+.journey-node.locked{opacity:.42;cursor:not-allowed}
+.node-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
+.node-copy strong{font-size:13px;font-weight:650}
+.node-copy small{color:var(--muted);font-size:10px}
+.node-state{
+  margin-left:auto;color:var(--mint);font-size:9px;
+  letter-spacing:.12em;text-transform:uppercase
+}
+.journey-legend{
+  position:relative;z-index:1;display:flex;justify-content:center;
+  flex-wrap:wrap;gap:15px;margin-top:14px;color:var(--muted);font-size:10px
+}
+.legend-item{display:flex;align-items:center;gap:6px}
+.legend-dot{width:7px;height:7px;border-radius:50%;background:#789182}
+.legend-dot.done{background:var(--mint);box-shadow:0 0 8px var(--mint)}
+.legend-dot.current{background:var(--green);box-shadow:0 0 8px var(--green)}
+.journey-empty{
+  padding:27px 20px;text-align:center;border:1px dashed var(--line);
+  border-radius:20px;background:rgba(18,39,29,.35)
+}
+.journey-empty .sprout{font-size:34px;color:var(--green)}
+.journey-empty h3{margin:12px 0 7px}
+.journey-empty p{max-width:440px;margin:0 auto 17px;color:var(--muted);font-size:13px;line-height:1.6}
+.course-card{
+  padding:17px;border:1px solid var(--line);border-radius:16px;
+  background:rgba(18,39,29,.6);margin-bottom:10px
+}
+.course-card-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.course-card h4{margin:0;font-size:15px}
+.course-card small{color:var(--muted)}
+.course-card button{margin-top:12px}
+.journey-note{
+  margin-top:12px;color:#829b8b;font-size:10px;line-height:1.5;text-align:center
+}
+
+/* MODALS */
+.modal-backdrop{
+  display:none;position:fixed;inset:0;z-index:10;
+  align-items:center;justify-content:center;padding:18px;
+  background:rgba(1,8,5,.8);backdrop-filter:blur(10px)
+}
+.modal-backdrop.open{display:flex}
+.modal{
+  width:min(100%,480px);max-height:90vh;overflow:auto;padding:25px;
+  border:1px solid rgba(183,245,197,.28);border-radius:24px;
+  background:#10251a;box-shadow:0 24px 100px #0008;animation:reveal .2s ease
+}
+.modal-top{display:flex;align-items:center;justify-content:space-between;gap:15px}
+.modal h3{margin:0;font-size:21px}
+.close-button{
+  width:36px;height:36px;border:1px solid var(--line);
+  border-radius:50%;color:var(--cream);background:transparent;font-size:20px
+}
+.modal p{color:var(--muted);font-size:13px;line-height:1.6}
+.modal label{display:block;margin:20px 0 8px;color:var(--green);font-size:12px}
+.modal input[type=text]{
+  width:100%;padding:13px 14px;border:1px solid var(--line);
+  border-radius:12px;outline:none;color:var(--cream);background:#030e08
+}
+.modal input:focus{border-color:rgba(183,245,197,.65)}
+.emoji-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:7px}
+.emoji-option{
+  min-height:43px;border:1px solid var(--line);border-radius:10px;
+  background:rgba(3,14,8,.5);font-size:22px
+}
+.emoji-option.selected{
+  border-color:var(--green);background:rgba(120,220,160,.18);
+  box-shadow:0 0 12px rgba(120,220,160,.12)
+}
+.modal-submit{
+  width:100%;margin-top:20px;padding:14px;border:0;border-radius:12px;
+  color:#07130f;background:var(--green);font-weight:700
+}
+.modal-submit:disabled{opacity:.5;cursor:not-allowed}
+.checkpoint-content{
+  white-space:pre-wrap;line-height:1.8;color:var(--cream);
+  font-size:14px;margin:17px 0
+}
+.checkpoint-type{
+  color:var(--mint);font-size:10px;letter-spacing:.17em;text-transform:uppercase
+}
+.checkpoint-status{
+  display:inline-block;padding:6px 10px;border:1px solid var(--line);
+  border-radius:999px;color:var(--green);font-size:10px;margin-top:10px
+}
+.toast{
+  position:fixed;right:20px;bottom:20px;z-index:20;
+  max-width:calc(100vw - 40px);padding:13px 17px;
+  border:1px solid var(--line);border-radius:14px;color:var(--green);
+  background:#10251a;opacity:0;transform:translateY(12px);
+  pointer-events:none;transition:.2s
+}
+.toast.show{opacity:1;transform:translateY(0)}
+.hidden{display:none!important}
+
+@keyframes pulse{0%,100%{opacity:.65;transform:scale(.95)}50%{opacity:1;transform:scale(1.08)}}
+@keyframes drift{to{transform:translate(50px,35px) scale(1.18)}}
+@keyframes rootflow{to{stroke-dashoffset:-300}}
+@keyframes reveal{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes nodePulse{0%,100%{box-shadow:0 0 0 7px rgba(120,220,160,.1),0 0 18px rgba(120,220,160,.3)}50%{box-shadow:0 0 0 11px rgba(120,220,160,.06),0 0 30px rgba(120,220,160,.55)}}
+
+@media(max-width:850px){
+  .subject-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .feature-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:540px){
+  .intro{padding:32px 18px}
+  .root-art{width:130vw;opacity:.22}
+  .topbar-note{display:none}
+  .subject-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .subject-card{min-height:155px;padding:16px}
+  .subject-icon{font-size:32px;margin-bottom:18px}
+  .subject-card h4{font-size:17px}
+  .card-footer{font-size:9px}
+  .feature-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .script-item{align-items:flex-start;flex-wrap:wrap}
+  .script-actions{width:100%;padding-left:55px}
+  .section-heading{align-items:flex-start;flex-direction:column}
+  .rating-grid{grid-template-columns:repeat(2,1fr)}
+  .journey-shell{padding:19px 12px 24px}
+  .journey-node:nth-of-type(even){padding-left:3%}
+  .journey-node:nth-of-type(odd){padding-left:27%}
+  .node-orb{flex-basis:42px;height:42px}
+  .node-copy strong{font-size:12px}
+  .node-state{font-size:8px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
+</style>
+</head>
+
+<body>
+<div class="ambient"></div>
+<main class="page">
+
+<section class="intro" id="intro">
+  <svg class="root-art" viewBox="0 0 900 520" aria-hidden="true">
+    <path d="M450 520 C450 420 450 370 450 280 C450 200 400 150 330 90"/>
+    <path d="M450 390 C390 350 330 330 250 340 C180 350 140 300 110 250"/>
+    <path d="M450 330 C520 300 580 250 620 180 C660 110 720 110 790 80"/>
+    <path d="M450 460 C520 420 590 410 670 430 C740 450 790 410 830 360"/>
+    <path d="M330 90 C300 60 290 35 300 10"/>
+    <path d="M330 90 C360 55 400 45 430 25"/>
+    <path d="M250 340 C220 390 180 410 130 415"/>
+    <path d="M250 340 C230 300 220 270 230 230"/>
+    <path d="M620 180 C600 130 610 90 650 55"/>
+    <path d="M620 180 C680 190 720 170 750 140"/>
+    <circle cx="300" cy="10" r="3"/><circle cx="430" cy="25" r="3"/>
+    <circle cx="110" cy="250" r="3"/><circle cx="130" cy="415" r="3"/>
+    <circle cx="230" cy="230" r="3"/><circle cx="650" cy="55" r="3"/>
+    <circle cx="750" cy="140" r="3"/><circle cx="830" cy="360" r="3"/>
+  </svg>
+  <div class="intro-inner">
+    <div class="eyebrow"><span class="status-dot"></span> Personal knowledge ecosystem</div>
+    <h1>Project <span>T.</span></h1>
+    <p class="intro-copy">A living space for curious minds.<br>Grow your knowledge, one connection at a time.</p>
+    <button class="enter-button" id="enterLab">Enter the lab <span>↗</span></button>
+    <div class="intro-note">YOUR MIND IS THE ECOSYSTEM</div>
+  </div>
+</section>
+
+<section class="app" id="app">
+  <header class="topbar">
+    <div class="brand"><div class="brand-mark">✳</div><span>PROJECT T.</span></div>
+    <div class="topbar-note">The living knowledge lab</div>
+    <div class="top-actions">
+      <button class="small-button" id="homeButton">⌂ Home</button>
+    </div>
+  </header>
+
+  <section id="dashboardView" class="view active">
+    <div class="hero">
+      <div class="section-label">Your learning ecosystem</div>
+      <h2>Let knowledge<br><em>take root.</em></h2>
+      <p>Deine Lernwelt. Deine Fächer. Dein Wissen.</p>
+    </div>
+    <div class="section-heading">
+      <div><h3>Deine Wissensgebiete</h3><p>Wähle ein Fach, um deinen Lernbereich zu öffnen.</p></div>
+      <button class="add-button" id="addSubject">＋ Neues Fach</button>
+    </div>
+    <div class="subject-grid" id="subjectGrid"></div>
+  </section>
+
+  <section id="subjectView" class="view">
+    <button class="back-button" id="backButton">← Alle Fächer</button>
+    <div class="view-heading">
+      <div class="subject-title-row">
+        <span class="subject-title-icon" id="currentSubjectIcon">⚗</span>
+        <div><div class="section-label">Your personal lab</div><h2 id="currentSubjectName">Chemie</h2></div>
+      </div>
+      <p>Dein persönlicher Lernbereich. Hier wachsen deine Skripte und dein Wissen.</p>
+    </div>
+
+    <div class="view-section">
+      <div class="view-section-title">
+        <h3>My learning journey</h3>
+        <span class="section-label">Organic learning map</span>
+      </div>
+      <div id="journeyArea"></div>
+    </div>
+
+    <div class="view-section">
+      <div class="view-section-title"><h3>My library</h3><span id="scriptCount" class="section-label">0 Skripte</span></div>
+      <div class="upload-zone">
+        <div class="upload-icon">⇧</div>
+        <strong>Füge deine Vorlesungsskripte hinzu</strong>
+        <span>PDF-Dateien direkt von deinem iPad auswählen.</span>
+        <button class="add-button" id="uploadButton">＋ Skript hochladen</button>
+        <input type="file" id="pdfInput" accept="application/pdf,.pdf" multiple hidden>
+      </div>
+      <div class="script-list" id="scriptList" style="margin-top:14px"></div>
+    </div>
+
+    <div class="view-section">
+      <div class="view-section-title"><h3>Your learning tools</h3></div>
+      <div class="feature-grid">
+        <div class="feature-card">
+          <div class="feature-icon">◉</div><h4>KI Tutor</h4>
+          <p>Fragen stellen und Inhalte verstehen.</p>
+          <span class="coming-soon">Coming next</span>
+        </div>
+        <div class="feature-card" id="flashcardsTool">
+          <div class="feature-icon">✧</div><h4>Flashcards</h4>
+          <p>Wissen aktiv abrufen und wiederholen.</p>
+          <span class="coming-soon">Open flashcards ↗</span>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">⌁</div><h4>Practice</h4>
+          <p>Übungsaufgaben mit Lösungen.</p>
+          <span class="coming-soon">Coming next</span>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">◇</div><h4>Pre-Exam</h4>
+          <p>Eine vollständige Prüfung simulieren.</p>
+          <span class="coming-soon">Coming next</span>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">▤</div><h4>Testprüfung</h4>
+          <p>Deinen Wissensstand überprüfen.</p>
+          <span class="coming-soon">Coming next</span>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">↗</div><h4>Progress</h4>
+          <p>Deinen Lernfortschritt verfolgen.</p>
+          <span class="coming-soon">Coming next</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="flashcardView" class="view">
+    <button class="back-button" id="backToSubject">← Zurück zum Fach</button>
+    <div class="view-heading">
+      <div class="section-label">Active recall · Spaced repetition</div>
+      <h2>Grow your <em>knowledge.</em></h2>
+      <p>Teste dein Wissen und wiederhole schwierige Inhalte gezielt.</p>
+    </div>
+
+    <div class="feature-grid" style="margin-bottom:25px">
+      <div class="feature-card"><div class="feature-icon">◷</div><h4 id="dueCount">0</h4><p>Heute fällige Karten</p></div>
+      <div class="feature-card"><div class="feature-icon">✧</div><h4 id="totalCards">0</h4><p>Alle Karteikarten</p></div>
+      <div class="feature-card"><div class="feature-icon">✦</div><h4 id="masteredCards">0</h4><p>Gut gefestigte Karten</p></div>
+    </div>
+
+    <div class="view-section">
+      <div class="view-section-title"><h3>Deine Lernrunde</h3></div>
+      <div class="study-card">
+        <div class="section-label" id="cardPosition">Deine erste Lernkarte</div>
+        <div id="studyQuestion" class="study-question">Erstelle zuerst deine erste Karteikarte.</div>
+        <div id="studyAnswer" class="study-answer hidden"></div>
+        <button class="add-button" id="flipCard" style="margin-top:12px">Antwort anzeigen</button>
+        <div id="ratingButtons" class="hidden" style="margin-top:20px">
+          <p style="color:var(--muted)">Wie gut konntest du die Frage beantworten?</p>
+          <div class="rating-grid">
+            <button type="button" data-rating="again">Nochmal</button>
+            <button type="button" data-rating="hard">Schwer</button>
+            <button type="button" data-rating="good">Gut</button>
+            <button type="button" data-rating="easy">Einfach</button>
+          </div>
+        </div>
+        <p id="studyMessage" style="color:var(--muted);font-size:13px"></p>
+      </div>
+    </div>
+
+    <div class="view-section">
+      <div class="view-section-title"><h3>Neue Karte erstellen</h3></div>
+      <form id="cardForm" class="feature-card">
+        <label for="cardQuestion" style="display:block;color:var(--green);margin-bottom:8px">Vorderseite – deine Frage</label>
+        <textarea id="cardQuestion" required placeholder="z. B. Was versteht man unter Osmose?" rows="3"></textarea>
+        <label for="cardAnswer" style="display:block;color:var(--green);margin:18px 0 8px">Rückseite – deine Antwort</label>
+        <textarea id="cardAnswer" required placeholder="Schreibe deine Antwort ..." rows="4"></textarea>
+        <button class="modal-submit" type="submit">＋ Karteikarte speichern</button>
+      </form>
+    </div>
+
+    <div class="view-section">
+      <div class="view-section-title"><h3>Deine Kartensammlung</h3></div>
+      <div id="cardList" class="script-list"></div>
+    </div>
+  </section>
+</section>
+</main>
+
+<!-- FACH-MODAL -->
+<div class="modal-backdrop" id="subjectModal">
+  <div class="modal">
+    <div class="modal-top">
+      <h3 id="modalTitle">Neues Fach anlegen</h3>
+      <button class="close-button" id="closeSubjectModal">×</button>
+    </div>
+    <p>Wähle einen Namen und ein Symbol für deinen neuen Lernbereich.</p>
+    <form id="subjectForm">
+      <label for="subjectNameInput">Name des Fachs</label>
+      <input id="subjectNameInput" type="text" maxlength="40" placeholder="z. B. Zellbiologie" required>
+      <label>Wähle dein Symbol</label>
+      <div class="emoji-grid" id="emojiGrid"></div>
+      <button class="modal-submit" type="submit">Speichern</button>
+    </form>
+  </div>
+</div>
+
+<!-- LERNPFAD-MODAL -->
+<div class="modal-backdrop" id="courseModal">
+  <div class="modal">
+    <div class="modal-top">
+      <h3>Neuen Lernpfad anlegen</h3>
+      <button class="close-button" id="closeCourseModal">×</button>
+    </div>
+    <p>Gib deinem Lernpfad einen Namen. Die sieben Lernstationen werden anschließend angelegt. Inhalte kannst du zunächst selbst ergänzen.</p>
+    <form id="courseForm">
+      <label for="courseName">Name des Lernpfads</label>
+      <input id="courseName" type="text" maxlength="80" placeholder="z. B. Grundlagen der Chemie" required>
+      <button class="modal-submit" type="submit">Lernpfad erstellen</button>
+    </form>
+  </div>
+</div>
+
+<!-- CHECKPOINT-MODAL -->
+<div class="modal-backdrop" id="checkpointModal">
+  <div class="modal">
+    <div class="modal-top">
+      <div>
+        <div class="checkpoint-type" id="checkpointType">Learning checkpoint</div>
+        <h3 id="checkpointTitle">Introduction</h3>
+      </div>
+      <button class="close-button" id="closeCheckpointModal">×</button>
+    </div>
+    <div class="checkpoint-status" id="checkpointStatus">Aktuelle Station</div>
+    <p id="checkpointDescription"></p>
+    <label for="checkpointContent">Dein Lerninhalt</label>
+    <textarea id="checkpointContent" rows="8" placeholder="Hier kannst du deinen Lerninhalt, Erklärungen oder Aufgaben eintragen."></textarea>
+    <button class="modal-submit" id="saveCheckpointContent" type="button">Inhalt speichern</button>
+    <button class="modal-submit" id="completeCheckpoint" type="button">Checkpoint abschließen</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+"use strict";
+
+const DB_NAME = "ProjectTDatabase";
+const DB_VERSION = 3;
+
+let db;
+let currentSubjectId = null;
+let editingSubjectId = null;
+let selectedEmoji = "✧";
+let currentStudyCard = null;
+let answerVisible = false;
+let currentCourseId = null;
+let currentCheckpointId = null;
+let toastTimer;
+
+const starterSubjects = [
+  {id:"chemie",name:"Chemie",emoji:"⚗"},
+  {id:"biologie",name:"Biologie",emoji:"❋"},
+  {id:"biostatistik",name:"Biostatistik",emoji:"⌁"},
+  {id:"mikrobiologie",name:"Mikrobiologie",emoji:"⟡"}
+];
+
+const emojiChoices = [
+  "⚗","🧬","🧪","🔬","🧫","🦠","🧠",
+  "🌿","🪴","🍃","🌱","🌳","❋","✿",
+  "✧","⟡","☼","☽","𖧷","❈","✳",
+  "📊","📐","∑","⌁","◇","◈","✦"
+];
+
+const checkpointTemplates = [
+  {
+    type:"Introduction",
+    title:"Introduction",
+    icon:"✧",
+    description:"Lerne das Thema kennen und entdecke die wichtigsten Grundlagen.",
+    content:"Willkommen zu deinem neuen Lernabschnitt.\n\nHier kommt später die Einführung in das Thema hinein."
+  },
+  {
+    type:"First Contact",
+    title:"First Contact",
+    icon:"◉",
+    description:"Prüfe dein erstes Verständnis mit Einstiegsfragen.",
+    content:"Hier kommen die ersten Verständnisfragen hinein.\n\nBeispiel:\nWas weißt du bereits über dieses Thema?"
+  },
+  {
+    type:"Deep Dive",
+    title:"Deep Dive",
+    icon:"⌁",
+    description:"Vertiefe Fachbegriffe, Definitionen und Zusammenhänge.",
+    content:"Hier kommt die ausführliche Erklärung hinein.\n\nWichtige Fachbegriffe:\n\nZusammenhänge:\n\nBeispiele:"
+  },
+  {
+    type:"Knowledge Training",
+    title:"Knowledge Training",
+    icon:"✳",
+    description:"Wende dein Wissen mit Übungsaufgaben an.",
+    content:"Hier kommen Übungsaufgaben hinein.\n\nAufgabe 1:\n\nAufgabe 2:"
+  },
+  {
+    type:"Understanding Check",
+    title:"Understanding Check",
+    icon:"◎",
+    description:"Überprüfe, ob du die Inhalte wirklich verstanden hast.",
+    content:"Hier kommen vertiefende Verständnisfragen hinein."
+  },
+  {
+    type:"Recap",
+    title:"Recap",
+    icon:"❋",
+    description:"Fasse die wichtigsten Erkenntnisse zusammen.",
+    content:"Hier kommt die kompakte Zusammenfassung hinein.\n\nDas solltest du dir merken:"
+  },
+  {
+    type:"Exam Gate",
+    title:"Exam Gate",
+    icon:"◇",
+    description:"Der abschließende Prüfungs-Checkpoint dieses Lernabschnitts.",
+    content:"Hier wird später eine automatisch erstellte Abschlussprüfung angezeigt.\n\nIn dieser ersten Version bestätigst du das Bestehen manuell."
+  }
+];
+
+const $ = id => document.getElementById(id);
+
+function showToast(message){
+  const toast = $("toast");
+  toast.textContent = message;
+  toast.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>toast.classList.remove("show"),3000);
+}
+
+function openDatabase(){
+  return new Promise((resolve,reject)=>{
+    const request = indexedDB.open(DB_NAME,DB_VERSION);
+
+    request.onupgradeneeded = event => {
+      const database = event.target.result;
+
+      if(!database.objectStoreNames.contains("subjects")){
+        database.createObjectStore("subjects",{keyPath:"id"});
+      }
+
+      if(!database.objectStoreNames.contains("scripts")){
+        const scripts = database.createObjectStore("scripts",{keyPath:"id"});
+        scripts.createIndex("subjectId","subjectId",{unique:false});
+      }
+
+      if(!database.objectStoreNames.contains("cards")){
+        const cards = database.createObjectStore("cards",{keyPath:"id"});
+        cards.createIndex("subjectId","subjectId",{unique:false});
+      }
+
+      if(!database.objectStoreNames.contains("courses")){
+        const courses = database.createObjectStore("courses",{keyPath:"id"});
+        courses.createIndex("subjectId","subjectId",{unique:false});
+      }
+
+      if(!database.objectStoreNames.contains("checkpoints")){
+        const checkpoints = database.createObjectStore("checkpoints",{keyPath:"id"});
+        checkpoints.createIndex("courseId","courseId",{unique:false});
+      }
+
+      if(!database.objectStoreNames.contains("attempts")){
+        const attempts = database.createObjectStore("attempts",{keyPath:"id"});
+        attempts.createIndex("checkpointId","checkpointId",{unique:false});
+      }
+
+      if(!database.objectStoreNames.contains("progress")){
+        const progress = database.createObjectStore("progress",{keyPath:"id"});
+        progress.createIndex("subjectId","subjectId",{unique:false});
+      }
+    };
+
+    request.onsuccess = ()=>{
+      db = request.result;
+      db.onversionchange = ()=>db.close();
+      resolve(db);
+    };
+    request.onerror = ()=>reject(request.error);
+    request.onblocked = ()=>reject(new Error("Die Datenbank wird noch von einem anderen Tab verwendet."));
+  });
+}
+
+function store(name,mode="readonly"){
+  if(!db) throw new Error("Datenbank ist nicht geöffnet.");
+  return db.transaction(name,mode).objectStore(name);
+}
+
+function getAll(name){
+  return new Promise((resolve,reject)=>{
+    const request = store(name).getAll();
+    request.onsuccess = ()=>resolve(request.result);
+    request.onerror = ()=>reject(request.error);
+  });
+}
+
+function putItem(name,item){
+  return new Promise((resolve,reject)=>{
+    const request = store(name,"readwrite").put(item);
+    request.onsuccess = ()=>resolve();
+    request.onerror = ()=>reject(request.error);
+  });
+}
+
+function deleteItem(name,id){
+  return new Promise((resolve,reject)=>{
+    const request = store(name,"readwrite").delete(id);
+    request.onsuccess = ()=>resolve();
+    request.onerror = ()=>reject(request.error);
+  });
+}
+
+function getItem(name,id){
+  return new Promise((resolve,reject)=>{
+    const request = store(name).get(id);
+    request.onsuccess = ()=>resolve(request.result);
+    request.onerror = ()=>reject(request.error);
+  });
+}
+
+function makeId(){
+  return "id-" + Date.now() + "-" + Math.random().toString(16).slice(2);
+}
+
+function formatSize(bytes){
+  if(bytes < 1024) return bytes + " B";
+  if(bytes < 1048576) return (bytes/1024).toFixed(1) + " KB";
+  return (bytes/1048576).toFixed(1) + " MB";
+}
+
+function formatDate(value){
+  return new Date(value).toLocaleDateString("de-DE");
+}
+
+async function seedSubjects(){
+  const existing = await getAll("subjects");
+  if(existing.length === 0){
+    for(const subject of starterSubjects){
+      await putItem("subjects",subject);
+    }
+  }
+}
+
+function showDashboard(){
+  $("dashboardView").classList.add("active");
+  $("subjectView").classList.remove("active");
+  $("flashcardView").classList.remove("active");
+  currentSubjectId = null;
+  currentCourseId = null;
+  renderSubjects();
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+async function renderSubjects(){
+  const grid = $("subjectGrid");
+  grid.innerHTML = "";
+  const subjects = await getAll("subjects");
+
+  if(subjects.length === 0){
+    const empty = document.createElement("div");
+    empty.className = "empty-state";
+    empty.innerHTML = "<strong>Dein Wissensgarten wartet.</strong>Lege dein erstes Fach an.";
+    grid.appendChild(empty);
+    return;
+  }
+
+  subjects.sort((a,b)=>a.name.localeCompare(b.name,"de"));
+
+  for(const subject of subjects){
+    const card = document.createElement("div");
+    card.className = "subject-card";
+
+    const tools = document.createElement("div");
+    tools.className = "card-tools";
+
+    const edit = document.createElement("button");
+    edit.className = "icon-button";
+    edit.type = "button";
+    edit.textContent = "✎";
+    edit.title = "Fach bearbeiten";
+    edit.addEventListener("click",event=>{
+      event.stopPropagation();
+      openSubjectModal(subject);
+    });
+
+    const remove = document.createElement("button");
+    remove.className = "icon-button";
+    remove.type = "button";
+    remove.textContent = "×";
+    remove.title = "Fach löschen";
+
+    remove.addEventListener("click",async event=>{
+      event.stopPropagation();
+      if(!confirm("Möchtest du das Fach „"+subject.name+"“ und alle dazugehörigen Inhalte wirklich löschen?")) return;
+
+      try{
+        const scripts = await getAll("scripts");
+        for(const item of scripts){
+          if(item.subjectId === subject.id) await deleteItem("scripts",item.id);
+        }
+
+        const cards = await getAll("cards");
+        for(const item of cards){
+          if(item.subjectId === subject.id) await deleteItem("cards",item.id);
+        }
+
+        const courses = (await getAll("courses")).filter(c=>c.subjectId === subject.id);
+        const courseIds = courses.map(c=>c.id);
+
+        for(const course of courses) await deleteItem("courses",course.id);
+
+        const checkpoints = await getAll("checkpoints");
+        for(const item of checkpoints){
+          if(courseIds.includes(item.courseId)) await deleteItem("checkpoints",item.id);
+        }
+
+        const attempts = await getAll("attempts");
+        for(const item of attempts){
+          if(courseIds.includes(item.courseId)) await deleteItem("attempts",item.id);
+        }
+
+        const progress = await getAll("progress");
+        for(const item of progress){
+          if(item.subjectId === subject.id) await deleteItem("progress",item.id);
+        }
+
+        await deleteItem("subjects",subject.id);
+        showToast("Fach und zugehörige Inhalte gelöscht.");
+        await renderSubjects();
+      }catch(error){
+        console.error(error);
+        showToast("Das Fach konnte nicht gelöscht werden.");
+      }
+    });
+
+    tools.append(edit,remove);
+
+    const icon = document.createElement("div");
+    icon.className = "subject-icon";
+    icon.textContent = subject.emoji;
+
+    const name = document.createElement("h4");
+    name.textContent = subject.name;
+
+    const footer = document.createElement("div");
+    footer.className = "card-footer";
+    footer.innerHTML = "<span>Open your lab</span><span class='card-arrow'>↗</span>";
+
+    card.append(tools,icon,name,footer);
+    card.addEventListener("click",()=>openSubject(subject.id));
+    grid.appendChild(card);
+  }
+}
+
+async function openSubject(id){
+  const subject = await getItem("subjects",id);
+  if(!subject) return;
+
+  currentSubjectId = id;
+  currentCourseId = null;
+  $("dashboardView").classList.remove("active");
+  $("flashcardView").classList.remove("active");
+  $("subjectView").classList.add("active");
+
+  $("currentSubjectName").textContent = subject.name;
+  $("currentSubjectIcon").textContent = subject.emoji;
+
+  await renderScripts();
+  await renderJourney();
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+/* LEARNING JOURNEY FUNCTIONS */
+
+async function createCourse(name){
+  const course = {
+    id:makeId(),
+    subjectId:currentSubjectId,
+    title:name,
+    createdAt:Date.now(),
+    status:"active"
+  };
+
+  await putItem("courses",course);
+
+  for(let i=0;i<checkpointTemplates.length;i++){
+    const template = checkpointTemplates[i];
+    const checkpoint = {
+      id:makeId(),
+      courseId:course.id,
+      order:i,
+      type:template.type,
+      title:template.title,
+      icon:template.icon,
+      description:template.description,
+      content:template.content,
+      status:i===0 ? "available" : "locked",
+      completedAt:null
+    };
+    await putItem("checkpoints",checkpoint);
+  }
+
+  return course;
+}
+
+async function renderJourney(){
+  const area = $("journeyArea");
+  area.innerHTML = "";
+
+  const courses = (await getAll("courses"))
+    .filter(course=>course.subjectId === currentSubjectId)
+    .sort((a,b)=>b.createdAt-a.createdAt);
+
+  if(courses.length === 0){
+    const empty = document.createElement("div");
+    empty.className = "journey-empty";
+    empty.innerHTML = `
+      <div class="sprout">✧</div>
+      <h3>Dein Wissenspfad beginnt hier.</h3>
+      <p>Erstelle deinen ersten Lernpfad. Deine Lernstationen wachsen Schritt für Schritt zu einer interaktiven Lernkarte.</p>
+    `;
+    const button = document.createElement("button");
+    button.className = "enter-button";
+    button.type = "button";
+    button.textContent = "＋ Lernpfad erstellen";
+    button.addEventListener("click",openCourseModal);
+    empty.appendChild(button);
+    area.appendChild(empty);
+    return;
+  }
+
+  for(const course of courses){
+    const checkpoints = (await getAll("checkpoints"))
+      .filter(item=>item.courseId === course.id)
+      .sort((a,b)=>a.order-b.order);
+
+    const completed = checkpoints.filter(item=>item.status==="completed").length;
+    const percent = checkpoints.length ? Math.round(completed/checkpoints.length*100) : 0;
+
+    const card = document.createElement("div");
+    card.className = "course-card";
+
+    const top = document.createElement("div");
+    top.className = "course-card-top";
+
+    const titleWrap = document.createElement("div");
+    const title = document.createElement("h4");
+    title.textContent = course.title;
+    const subtitle = document.createElement("small");
+    subtitle.textContent = completed + " von " + checkpoints.length + " Stationen abgeschlossen";
+    titleWrap.append(title,subtitle);
+
+    const percentage = document.createElement("span");
+    percentage.className = "section-label";
+    percentage.textContent = percent + "%";
+    top.append(titleWrap,percentage);
+
+    const progress = document.createElement("div");
+    progress.className = "journey-progress";
+    const fill = document.createElement("span");
+    fill.style.width = percent + "%";
+    progress.appendChild(fill);
+
+    const openButton = document.createElement("button");
+    openButton.className = "add-button";
+    openButton.type = "button";
+    openButton.textContent = "Lernkarte öffnen ↗";
+    openButton.addEventListener("click",()=>openCourseMap(course.id));
+
+    card.append(top,progress,openButton);
+    area.appendChild(card);
+  }
+
+  const addButton = document.createElement("button");
+  addButton.className = "add-button";
+  addButton.type = "button";
+  addButton.textContent = "＋ Weiteren Lernpfad erstellen";
+  addButton.addEventListener("click",openCourseModal);
+  area.appendChild(addButton);
+}
+
+async function openCourseMap(courseId){
+  const course = await getItem("courses",courseId);
+  if(!course) return;
+
+  currentCourseId = courseId;
+  const checkpoints = (await getAll("checkpoints"))
+    .filter(item=>item.courseId===courseId)
+    .sort((a,b)=>a.order-b.order);
+
+  const completed = checkpoints.filter(item=>item.status==="completed").length;
+  const percent = checkpoints.length ? Math.round(completed/checkpoints.length*100) : 0;
+
+  const area = $("journeyArea");
+  area.innerHTML = "";
+
+  const shell = document.createElement("div");
+  shell.className = "journey-shell";
+
+  const top = document.createElement("div");
+  top.className = "journey-top";
+
+  const heading = document.createElement("div");
+  const label = document.createElement("div");
+  label.className = "section-label";
+  label.textContent = "Your learning journey";
+  const title = document.createElement("h3");
+  title.textContent = course.title;
+  const description = document.createElement("p");
+  description.textContent = "Dein Weg durch dieses Wissensgebiet.";
+  heading.append(label,title,description);
+
+  const back = document.createElement("button");
+  back.className = "small-button";
+  back.type = "button";
+  back.textContent = "← Übersicht";
+  back.addEventListener("click",renderJourney);
+  top.append(heading,back);
+
+  const progress = document.createElement("div");
+  progress.className = "journey-progress";
+  const fill = document.createElement("span");
+  fill.style.width = percent+"%";
+  progress.appendChild(fill);
+
+  const progressLabel = document.createElement("div");
+  progressLabel.className = "journey-progress-label";
+  progressLabel.innerHTML = "<span>KNOWLEDGE GROWTH</span><span>"+completed+"/"+checkpoints.length+" · "+percent+"%</span>";
+
+  const map = document.createElement("div");
+  map.className = "journey-map";
+
+  const svg = document.createElementNS("http://www.w3.org/2000/svg","svg");
+  svg.setAttribute("class","journey-path");
+  svg.setAttribute("viewBox","0 0 500 570");
+  svg.setAttribute("preserveAspectRatio","none");
+
+  const path = document.createElementNS("http://www.w3.org/2000/svg","path");
+  path.setAttribute("d","M250 20 C250 75 125 70 125 145 C125 220 365 195 365 270 C365 345 125 330 125 405 C125 475 250 465 250 550");
+  svg.appendChild(path);
+
+  const donePath = document.createElementNS("http://www.w3.org/2000/svg","path");
+  donePath.setAttribute("class","path-done");
+  donePath.setAttribute("d","M250 20 C250 75 125 70 125 145 C125 220 365 195 365 270 C365 345 125 330 125 405 C125 475 250 465 250 550");
+  donePath.style.strokeDasharray = "900";
+  donePath.style.strokeDashoffset = String(900 - (900 * completed / Math.max(1,checkpoints.length)));
+  svg.appendChild(donePath);
+  map.appendChild(svg);
+
+  checkpoints.forEach((checkpoint,index)=>{
+    const node = document.createElement("button");
+    node.type = "button";
+    node.className = "journey-node";
+
+    if(checkpoint.status==="completed") node.classList.add("done");
+    else if(checkpoint.status==="available") node.classList.add("current");
+    else node.classList.add("locked");
+
+    if(checkpoint.status==="locked") node.disabled = true;
+
+    const orb = document.createElement("span");
+    orb.className = "node-orb";
+    orb.textContent = checkpoint.status==="completed" ? "✓" : checkpoint.icon;
+
+    const copy = document.createElement("span");
+    copy.className = "node-copy";
+    const name = document.createElement("strong");
+    name.textContent = checkpoint.title;
+    const sub = document.createElement("small");
+    sub.textContent = checkpoint.type;
+    copy.append(name,sub);
+
+    const state = document.createElement("span");
+    state.className = "node-state";
+    state.textContent = checkpoint.status==="completed" ? "Done" :
+      checkpoint.status==="available" ? "Start" : "Locked";
+
+    node.append(orb,copy,state);
+    node.addEventListener("click",()=>openCheckpoint(checkpoint.id));
+    map.appendChild(node);
+  });
+
+  const legend = document.createElement("div");
+  legend.className = "journey-legend";
+  legend.innerHTML = `
+    <span class="legend-item"><i class="legend-dot done"></i>Completed</span>
+    <span class="legend-item"><i class="legend-dot current"></i>Current</span>
+    <span class="legend-item"><i class="legend-dot"></i>Locked</span>
+  `;
+
+  const note = document.createElement("div");
+  note.className = "journey-note";
+  note.textContent = "Jeder abgeschlossene Checkpoint öffnet den nächsten Abschnitt.";
+
+  shell.append(top,progress,progressLabel,map,legend,note);
+  area.appendChild(shell);
+}
+
+async function openCheckpoint(id){
+  const checkpoint = await getItem("checkpoints",id);
+  if(!checkpoint) return;
+
+  if(checkpoint.status==="locked"){
+    showToast("Schließe zuerst den vorherigen Checkpoint ab.");
+    return;
+  }
+
+  currentCheckpointId = id;
+  $("checkpointType").textContent = checkpoint.type;
+  $("checkpointTitle").textContent = checkpoint.title;
+  $("checkpointDescription").textContent = checkpoint.description;
+  $("checkpointContent").value = checkpoint.content || "";
+  $("checkpointStatus").textContent =
+    checkpoint.status==="completed" ? "Bereits abgeschlossen" : "Aktuelle Station";
+
+  $("completeCheckpoint").textContent =
+    checkpoint.status==="completed" ? "Checkpoint erneut abschließen" :
+    checkpoint.type==="Exam Gate" ? "Prüfung bestanden bestätigen" : "Checkpoint abschließen";
+
+  $("checkpointModal").classList.add("open");
+}
+
+async function saveCheckpoint(){
+  if(!currentCheckpointId) return;
+  const checkpoint = await getItem("checkpoints",currentCheckpointId);
+  if(!checkpoint) return;
+
+  checkpoint.content = $("checkpointContent").value;
+  await putItem("checkpoints",checkpoint);
+  showToast("Lerninhalt gespeichert.");
+}
+
+async function completeCheckpoint(){
+  if(!currentCheckpointId) return;
+
+  try{
+    const checkpoint = await getItem("checkpoints",currentCheckpointId);
+    if(!checkpoint) return;
+
+    if(checkpoint.type==="Exam Gate"){
+      const confirmed = confirm(
+        "Hast du die Abschlussprüfung bestanden?\n\nIn dieser ersten Version wird das Ergebnis noch nicht automatisch bewertet."
+      );
+      if(!confirmed) return;
+    }
+
+    checkpoint.content = $("checkpointContent").value;
+    checkpoint.status = "completed";
+    checkpoint.completedAt = Date.now();
+    await putItem("checkpoints",checkpoint);
+
+    const all = (await getAll("checkpoints"))
+      .filter(item=>item.courseId===checkpoint.courseId)
+      .sort((a,b)=>a.order-b.order);
+
+    const next = all.find(item=>item.order===checkpoint.order+1);
+
+    if(next && next.status==="locked"){
+      next.status = "available";
+      await putItem("checkpoints",next);
+    }
+
+    const course = await getItem("courses",checkpoint.courseId);
+    const total = all.length;
+    const done = all.filter(item=>item.status==="completed").length;
+
+    if(done===total && course){
+      course.status = "completed";
+      await putItem("courses",course);
+    }
+
+    $("checkpointModal").classList.remove("open");
+    showToast("Checkpoint abgeschlossen. Dein Wissen wächst!");
+    await openCourseMap(checkpoint.courseId);
+  }catch(error){
+    console.error(error);
+    showToast("Der Fortschritt konnte nicht gespeichert werden.");
+  }
+}
+
+function openCourseModal(){
+  $("courseForm").reset();
+  $("courseModal").classList.add("open");
+  $("courseName").focus();
+}
+
+function closeModal(id){
+  $(id).classList.remove("open");
+}
+
+/* PDF LIBRARY */
+
+async function renderScripts(){
+  const list = $("scriptList");
+  list.innerHTML = "";
+
+  const scripts = await getAll("scripts");
+  const ownScripts = scripts
+    .filter(s=>s.subjectId === currentSubjectId)
+    .sort((a,b)=>b.addedAt-a.addedAt);
+
+  $("scriptCount").textContent =
+    ownScripts.length + (ownScripts.length === 1 ? " Skript" : " Skripte");
+
+  if(ownScripts.length === 0){
+    const empty = document.createElement("div");
+    empty.className = "empty-state";
+    empty.innerHTML = "<strong>Noch keine Skripte.</strong>Deine Bibliothek wartet auf ihre ersten Lernunterlagen.";
+    list.appendChild(empty);
+    return;
+  }
+
+  for(const script of ownScripts){
+    const row = document.createElement("div");
+    row.className = "script-item";
+
+    const icon = document.createElement("div");
+    icon.className = "pdf-icon";
+    icon.textContent = "PDF";
+
+    const info = document.createElement("div");
+    info.className = "script-info";
+
+    const title = document.createElement("strong");
+    title.textContent = script.name;
+
+    const details = document.createElement("small");
+    details.textContent = formatSize(script.size) + " · Hinzugefügt am " + formatDate(script.addedAt);
+    info.append(title,details);
+
+    const actions = document.createElement("div");
+    actions.className = "script-actions";
+
+    const open = document.createElement("button");
+    open.textContent = "Öffnen";
+    open.addEventListener("click",()=>openPdf(script.id));
+
+    const rename = document.createElement("button");
+    rename.textContent = "Umbenennen";
+    rename.addEventListener("click",()=>renameScript(script));
+
+    const remove = document.createElement("button");
+    remove.textContent = "Löschen";
+    remove.addEventListener("click",async()=>{
+      if(!confirm("Dieses Skript wirklich löschen?")) return;
+      await deleteItem("scripts",script.id);
+      showToast("Skript gelöscht.");
+      renderScripts();
+    });
+
+    actions.append(open,rename,remove);
+    row.append(icon,info,actions);
+    list.appendChild(row);
+  }
+}
+
+async function openPdf(id){
+  const script = await getItem("scripts",id);
+  if(!script || !script.file) return showToast("Datei konnte nicht gefunden werden.");
+
+  const url = URL.createObjectURL(script.file);
+  const tab = window.open(url,"_blank");
+
+  if(!tab){
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = script.name;
+    link.click();
+  }
+
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+
+async function renameScript(script){
+  const newName = prompt("Neuer Dateiname:",script.name.replace(/\.pdf$/i,""));
+  if(newName === null) return;
+
+  const cleanName = newName.trim();
+  if(!cleanName) return showToast("Bitte einen Namen eingeben.");
+
+  script.name = cleanName.replace(/\.pdf$/i,"") + ".pdf";
+  await putItem("scripts",script);
+  renderScripts();
+  showToast("Skript umbenannt.");
+}
+
+/* SUBJECT MANAGEMENT */
+
+function renderEmojiChoices(){
+  const grid = $("emojiGrid");
+  grid.innerHTML = "";
+
+  emojiChoices.forEach(emoji=>{
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "emoji-option" + (emoji === selectedEmoji ? " selected" : "");
+    button.textContent = emoji;
+    button.addEventListener("click",()=>{
+      selectedEmoji = emoji;
+      renderEmojiChoices();
+    });
+    grid.appendChild(button);
+  });
+}
+
+function openSubjectModal(subject){
+  editingSubjectId = subject ? subject.id : null;
+  selectedEmoji = subject ? subject.emoji : "✧";
+  $("modalTitle").textContent = subject ? "Fach bearbeiten" : "Neues Fach anlegen";
+  $("subjectNameInput").value = subject ? subject.name : "";
+  renderEmojiChoices();
+  $("subjectModal").classList.add("open");
+  $("subjectNameInput").focus();
+}
+
+function closeSubjectModal(){
+  $("subjectModal").classList.remove("open");
+  $("subjectForm").reset();
+  editingSubjectId = null;
+}
+
+/* FLASHCARDS */
+
+function showFlashcardView(){
+  $("subjectView").classList.remove("active");
+  $("dashboardView").classList.remove("active");
+  $("flashcardView").classList.add("active");
+  renderFlashcards();
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+async function renderFlashcards(){
+  const allCards = await getAll("cards");
+  const cards = allCards.filter(card=>card.subjectId === currentSubjectId);
+  const now = Date.now();
+  const due = cards.filter(card=>card.dueAt <= now).sort((a,b)=>a.dueAt-b.dueAt);
+
+  $("totalCards").textContent = cards.length;
+  $("dueCount").textContent = due.length;
+  $("masteredCards").textContent = cards.filter(card=>card.intervalDays >= 21).length;
+
+  renderCardList(cards);
+
+  if(!due.length){
+    currentStudyCard = null;
+    $("cardPosition").textContent = "Lernrunde abgeschlossen";
+    $("studyQuestion").textContent = cards.length
+      ? "Alle Karten sind für heute erledigt. Sehr gut!"
+      : "Erstelle zuerst deine erste Karteikarte.";
+    $("studyAnswer").classList.add("hidden");
+    $("flipCard").classList.add("hidden");
+    $("ratingButtons").classList.add("hidden");
+
+    if(cards.length){
+      const nextDate = Math.min(...cards.map(card=>card.dueAt));
+      $("studyMessage").textContent = "Deine nächste Wiederholung: " + new Date(nextDate).toLocaleString("de-DE");
+    }else{
+      $("studyMessage").textContent = "";
+    }
+    return;
+  }
+
+  currentStudyCard = due[0];
+  answerVisible = false;
+  $("cardPosition").textContent = due.length + " Karten heute fällig";
+  $("studyQuestion").textContent = currentStudyCard.question;
+  $("studyAnswer").textContent = currentStudyCard.answer;
+  $("studyAnswer").classList.add("hidden");
+  $("flipCard").classList.remove("hidden");
+  $("flipCard").textContent = "Antwort anzeigen";
+  $("ratingButtons").classList.add("hidden");
+  $("studyMessage").textContent = "";
+}
+
+function renderCardList(cards){
+  const list = $("cardList");
+  list.innerHTML = "";
+
+  if(!cards.length){
+    list.innerHTML = '<div class="empty-state"><strong>Noch keine Karten.</strong>Erstelle deine erste Lernkarte.</div>';
+    return;
+  }
+
+  cards.sort((a,b)=>b.addedAt-a.addedAt);
+
+  cards.forEach(card=>{
+    const row = document.createElement("div");
+    row.className = "script-item";
+
+    const info = document.createElement("div");
+    info.className = "script-info";
+
+    const question = document.createElement("strong");
+    question.textContent = card.question;
+
+    const details = document.createElement("small");
+    details.textContent = "Wiederholungen: " + card.repetitions + " · Intervall: " + card.intervalDays + " Tage";
+    info.append(question,details);
+
+    const actions = document.createElement("div");
+    actions.className = "script-actions";
+
+    const edit = document.createElement("button");
+    edit.textContent = "Bearbeiten";
+    edit.addEventListener("click",async()=>{
+      const newQuestion = prompt("Neue Frage:",card.question);
+      if(newQuestion === null) return;
+      const newAnswer = prompt("Neue Antwort:",card.answer);
+      if(newAnswer === null) return;
+      if(!newQuestion.trim() || !newAnswer.trim()) return showToast("Frage und Antwort dürfen nicht leer sein.");
+
+      card.question = newQuestion.trim();
+      card.answer = newAnswer.trim();
+      await putItem("cards",card);
+      showToast("Karte aktualisiert.");
+      renderFlashcards();
+    });
+
+    const remove = document.createElement("button");
+    remove.textContent = "Löschen";
+    remove.addEventListener("click",async()=>{
+      if(!confirm("Diese Karte wirklich löschen?")) return;
+      await deleteItem("cards",card.id);
+      showToast("Karte gelöscht.");
+      renderFlashcards();
+    });
+
+    actions.append(edit,remove);
+    row.append(info,actions);
+    list.appendChild(row);
+  });
+}
+
+/* EVENT LISTENERS */
+
+$("enterLab").addEventListener("click",()=>{
+  $("intro").style.display = "none";
+  $("app").classList.add("visible");
+  showDashboard();
+});
+
+$("homeButton").addEventListener("click",showDashboard);
+$("backButton").addEventListener("click",showDashboard);
+$("addSubject").addEventListener("click",()=>openSubjectModal(null));
+$("closeSubjectModal").addEventListener("click",closeSubjectModal);
+
+$("subjectModal").addEventListener("click",event=>{
+  if(event.target === $("subjectModal")) closeSubjectModal();
+});
+
+$("subjectForm").addEventListener("submit",async event=>{
+  event.preventDefault();
+
+  const name = $("subjectNameInput").value.trim();
+  if(!name) return showToast("Bitte gib einen Fachnamen ein.");
+
+  try{
+    const subjects = await getAll("subjects");
+    const duplicate = subjects.find(s=>
+      s.name.toLowerCase() === name.toLowerCase() && s.id !== editingSubjectId
+    );
+
+    if(duplicate) return showToast("Dieses Fach existiert bereits.");
+
+    const wasEditing = Boolean(editingSubjectId);
+    const subject = {
+      id:editingSubjectId || makeId(),
+      name:name,
+      emoji:selectedEmoji
+    };
+
+    await putItem("subjects",subject);
+    closeSubjectModal();
+    await renderSubjects();
+
+    if(currentSubjectId === subject.id){
+      $("currentSubjectName").textContent = subject.name;
+      $("currentSubjectIcon").textContent = subject.emoji;
+    }
+
+    showToast(wasEditing ? "Fach aktualisiert." : "Neues Fach angelegt.");
+  }catch(error){
+    console.error(error);
+    showToast("Das Fach konnte nicht gespeichert werden: " + (error.message || "Speicherfehler"));
+  }
+});
+
+$("uploadButton").addEventListener("click",()=>$("pdfInput").click());
+
+$("pdfInput").addEventListener("change",async event=>{
+  const files = Array.from(event.target.files || []);
+  if(!currentSubjectId || files.length === 0) return;
+
+  let added = 0;
+
+  try{
+    for(const file of files){
+      if(file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")){
+        showToast(file.name + " ist keine PDF-Datei.");
+        continue;
+      }
+
+      const script = {
+        id:makeId(),
+        subjectId:currentSubjectId,
+        name:file.name,
+        size:file.size,
+        addedAt:Date.now(),
+        file:file
+      };
+
+      await putItem("scripts",script);
+      added++;
+    }
+
+    event.target.value = "";
+    await renderScripts();
+
+    if(added) showToast(added + (added === 1 ? " Skript hinzugefügt." : " Skripte hinzugefügt."));
+  }catch(error){
+    console.error(error);
+    showToast("Upload fehlgeschlagen. Möglicherweise ist der lokale Speicher voll.");
+  }
+});
+
+$("flashcardsTool").addEventListener("click",showFlashcardView);
+
+$("backToSubject").addEventListener("click",()=>{
+  $("flashcardView").classList.remove("active");
+  $("subjectView").classList.add("active");
+  renderScripts();
+  window.scrollTo({top:0,behavior:"smooth"});
+});
+
+$("cardForm").addEventListener("submit",async event=>{
+  event.preventDefault();
+
+  const question = $("cardQuestion").value.trim();
+  const answer = $("cardAnswer").value.trim();
+  if(!question || !answer) return;
+
+  const card = {
+    id:makeId(),
+    subjectId:currentSubjectId,
+    question,
+    answer,
+    dueAt:Date.now(),
+    intervalDays:0,
+    ease:2.5,
+    repetitions:0,
+    lapses:0,
+    addedAt:Date.now()
+  };
+
+  try{
+    await putItem("cards",card);
+    $("cardForm").reset();
+    showToast("Neue Karteikarte gespeichert.");
+    renderFlashcards();
+  }catch(error){
+    console.error(error);
+    showToast("Karteikarte konnte nicht gespeichert werden.");
+  }
+});
+
+$("flipCard").addEventListener("click",()=>{
+  if(!currentStudyCard) return;
+  answerVisible = !answerVisible;
+
+  if(answerVisible){
+    $("studyAnswer").classList.remove("hidden");
+    $("flipCard").textContent = "Antwort verbergen";
+    $("ratingButtons").classList.remove("hidden");
+  }else{
+    $("studyAnswer").classList.add("hidden");
+    $("flipCard").textContent = "Antwort anzeigen";
+    $("ratingButtons").classList.add("hidden");
+  }
+});
+
+document.querySelectorAll("[data-rating]").forEach(button=>{
+  button.addEventListener("click",async()=>{
+    if(!currentStudyCard || !answerVisible) return;
+
+    const card = currentStudyCard;
+    const rating = button.dataset.rating;
+
+    if(rating==="again"){
+      card.intervalDays=0;
+      card.repetitions=0;
+      card.lapses++;
+      card.ease=Math.max(1.3,card.ease-0.2);
+      card.dueAt=Date.now()+10*60*1000;
+    }
+
+    if(rating==="hard"){
+      card.intervalDays=card.intervalDays ? Math.max(1,Math.round(card.intervalDays*1.2)) : 1;
+      card.repetitions++;
+      card.ease=Math.max(1.3,card.ease-0.15);
+      card.dueAt=Date.now()+card.intervalDays*86400000;
+    }
+
+    if(rating==="good"){
+      card.intervalDays=card.repetitions===0 ? 1 :
+        card.repetitions===1 ? 3 :
+        Math.max(1,Math.round(card.intervalDays*card.ease));
+      card.repetitions++;
+      card.dueAt=Date.now()+card.intervalDays*86400000;
+    }
+
+    if(rating==="easy"){
+      card.intervalDays=card.repetitions===0 ? 4 :
+        Math.max(2,Math.round(card.intervalDays*card.ease*1.3));
+      card.ease+=0.15;
+      card.repetitions++;
+      card.dueAt=Date.now()+card.intervalDays*86400000;
+    }
+
+    card.lastReviewedAt=Date.now();
+
+    await putItem("cards",card);
+    showToast("Wiederholung gespeichert.");
+    renderFlashcards();
+  });
+});
+
+/* COURSE EVENTS */
+
+$("closeCourseModal").addEventListener("click",()=>closeModal("courseModal"));
+$("courseModal").addEventListener("click",event=>{
+  if(event.target===$("courseModal")) closeModal("courseModal");
+});
+
+$("courseForm").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const name = $("courseName").value.trim();
+  if(!name) return;
+
+  try{
+    const course = await createCourse(name);
+    closeModal("courseModal");
+    showToast("Dein Lernpfad wurde angelegt.");
+    await openCourseMap(course.id);
+  }catch(error){
+    console.error(error);
+    showToast("Der Lernpfad konnte nicht erstellt werden.");
+  }
+});
+
+/* CHECKPOINT EVENTS */
+
+$("closeCheckpointModal").addEventListener("click",()=>closeModal("checkpointModal"));
+$("checkpointModal").addEventListener("click",event=>{
+  if(event.target===$("checkpointModal")) closeModal("checkpointModal");
+});
+$("saveCheckpointContent").addEventListener("click",saveCheckpoint);
+$("completeCheckpoint").addEventListener("click",completeCheckpoint);
+
+document.addEventListener("keydown",event=>{
+  if(event.key==="Escape"){
+    closeModal("subjectModal");
+    closeModal("courseModal");
+    closeModal("checkpointModal");
+  }
+});
+
+/* START */
+
+async function start(){
+  try{
+    if(!("indexedDB" in window)){
+      showToast("Dieser Browser unterstützt keine lokale Speicherung.");
+      return;
+    }
+
+    await openDatabase();
+    await seedSubjects();
+    await renderSubjects();
+
+  }catch(error){
+    console.error(error);
+    showToast("Speicher konnte nicht geöffnet werden. Bitte lade die Seite neu.");
+  }
+}
+
+start();
+
+})();
+</script>
+</body>
+</html>
