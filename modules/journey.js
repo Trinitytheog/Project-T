@@ -24,24 +24,35 @@ export function initJourney() {
     if (!button) return;
 
     try {
-      if (button.dataset.journeyAction === "open") {
+      const action = button.dataset.journeyAction;
+
+      if (action === "open") {
         activeSubjectId = button.dataset.subjectId;
         feedback = null;
         await openJourney(activeSubjectId);
       }
 
-      if (button.dataset.journeyAction === "generate") {
+      if (action === "generate") {
         await generateJourney();
       }
 
-      if (button.dataset.journeyAction === "continue") {
+      if (action === "continue") {
         feedback = null;
         await renderJourney();
       }
 
-      if (button.dataset.journeyAction === "back") {
+      if (action === "back" || action === "back-to-subjects") {
         feedback = null;
         workspace.innerHTML = "";
+      }
+
+      if (action === "back-to-map") {
+        feedback = null;
+        await renderJourney();
+      }
+
+      if (action === "open-lesson") {
+        await openLessonOverview(button.dataset.lessonId);
       }
 
       if (button.dataset.answerIndex !== undefined) {
@@ -50,6 +61,7 @@ export function initJourney() {
           button.dataset.checkpointId
         );
       }
+
     } catch (error) {
       console.error(error);
       alert("Es ist ein Fehler aufgetreten: " + error.message);
@@ -265,8 +277,6 @@ Jede Frage benötigt:
 - den Index der richtigen Antwort (0 bis 3)
 - eine verständliche Erklärung der richtigen Antwort
 
-Die Prüfungsfragen sollen nicht nur auswendig gelerntes Wissen abfragen.
-
 Gib ausschließlich gültiges JSON zurück.
 Kein Markdown und keine zusätzlichen Erklärungen.
 
@@ -337,7 +347,6 @@ ${source}
 
     validateJourney(generated);
 
-    // Alte Daten erst nach erfolgreicher Prüfung ersetzen.
     const existingLessons = (await getAll("lessons"))
       .filter(item => item.courseId === activeCourseId);
 
@@ -372,11 +381,7 @@ ${source}
 
     let globalOrder = 0;
 
-    for (
-      let lessonIndex = 0;
-      lessonIndex < generated.lessons.length;
-      lessonIndex++
-    ) {
+    for (let lessonIndex = 0; lessonIndex < generated.lessons.length; lessonIndex++) {
       const item = generated.lessons[lessonIndex];
       const lessonId = makeId();
 
@@ -391,14 +396,8 @@ ${source}
         createdAt: new Date().toISOString()
       });
 
-      for (
-        let i = 0;
-        i < item.checkpoints.length;
-        i++
-      ) {
+      for (let i = 0; i < item.checkpoints.length; i++) {
         const question = item.checkpoints[i];
-
-        const firstCheckpoint = globalOrder === 0;
 
         await putRecord("checkpoints", {
           id: makeId(),
@@ -413,7 +412,7 @@ ${source}
           correctIndex: question.correctIndex,
           explanation: question.explanation,
           xp: 10,
-          status: firstCheckpoint ? "available" : "locked",
+          status: globalOrder === 1 ? "available" : "locked",
           completed: false
         });
       }
@@ -426,8 +425,7 @@ ${source}
         order: globalOrder++,
         type: "exam",
         title: "Exam Gate",
-        description:
-          "Bestehe die Prüfung, um die nächste Lektion freizuschalten.",
+        description: "Bestehe die Prüfung, um die nächste Lektion freizuschalten.",
         questions: item.examQuestions,
         xp: 50,
         status: "locked",
@@ -440,11 +438,7 @@ ${source}
 
   } catch (error) {
     console.error(error);
-
-    alert(
-      "Die Learning Journey konnte nicht erstellt werden:\n" +
-      error.message
-    );
+    alert("Die Learning Journey konnte nicht erstellt werden:\n" + error.message);
 
     if (button) {
       button.disabled = false;
@@ -458,11 +452,7 @@ ${source}
 ===================================== */
 
 function validateJourney(data) {
-  if (
-    !data ||
-    !Array.isArray(data.lessons) ||
-    data.lessons.length < 1
-  ) {
+  if (!data || !Array.isArray(data.lessons) || data.lessons.length < 1) {
     throw new Error("Die KI hat keine gültigen Lektionen erstellt.");
   }
 
@@ -478,13 +468,8 @@ function validateJourney(data) {
       throw new Error("Eine Lektion enthält unvollständige Daten.");
     }
 
-    for (const question of lesson.checkpoints) {
-      validateQuestion(question);
-    }
-
-    for (const question of lesson.examQuestions) {
-      validateQuestion(question);
-    }
+    for (const question of lesson.checkpoints) validateQuestion(question);
+    for (const question of lesson.examQuestions) validateQuestion(question);
   }
 }
 
@@ -503,7 +488,7 @@ function validateQuestion(question) {
 }
 
 /* =====================================
-   RENDER KNOWLEDGE WORLD
+   RENDER KNOWLEDGE WORLD MAP
 ===================================== */
 
 async function renderJourney() {
@@ -520,17 +505,12 @@ async function renderJourney() {
     .filter(item => item.courseId === activeCourseId)
     .sort((a, b) => a.order - b.order);
 
-  const completed = checkpoints.filter(
-    item => item.completed
-  ).length;
-
+  const completed = checkpoints.filter(item => item.completed).length;
   const progress = checkpoints.length
     ? Math.round(completed / checkpoints.length * 100)
     : 0;
 
-  const current = checkpoints.find(
-    item => item.status === "available"
-  );
+  const current = checkpoints.find(item => item.status === "available");
 
   const currentLesson = current
     ? lessons.find(item => item.id === current.lessonId)
@@ -551,66 +531,50 @@ async function renderJourney() {
       </div>
 
       <div class="journey-stats">
-
-        <div>
-          <strong>${course?.xp || 0}</strong>
-          <span>XP</span>
-        </div>
-
-        <div>
-          <strong>${progress}%</strong>
-          <span>Fortschritt</span>
-        </div>
-
-        <div>
-          <strong>${completed}/${checkpoints.length}</strong>
-          <span>Checkpoints</span>
-        </div>
-
+        <div><strong>${course?.xp || 0}</strong><span>XP</span></div>
+        <div><strong>${progress}%</strong><span>Fortschritt</span></div>
+        <div><strong>${completed}/${checkpoints.length}</strong><span>Checkpoints</span></div>
       </div>
 
       <div class="progress-track">
-        <div class="progress-fill"
-          style="width:${progress}%">
-        </div>
+        <div class="progress-fill" style="width:${progress}%"></div>
       </div>
 
       <div class="journey-map">
-
         <div class="journey-map-heading">
           <span>YOUR LEARNING PATH</span>
           <span>${lessons.length} LEVELS</span>
         </div>
 
         ${lessons.map((lesson, index) => {
-          const lessonCheckpoints = checkpoints.filter(
-            item => item.lessonId === lesson.id
-          );
+          const lessonCheckpoints = checkpoints.filter(item => item.lessonId === lesson.id);
 
           const lessonDone =
             lessonCheckpoints.length > 0 &&
             lessonCheckpoints.every(item => item.completed);
 
-          const lessonActive = lessonCheckpoints.some(
-            item => item.status === "available"
+          const lessonActive = lessonCheckpoints.some(item =>
+            item.status === "available"
           );
+
+          const unlocked = lessonDone || lessonActive;
 
           return `
             <div class="journey-lesson ${
-              lessonDone
-                ? "completed"
-                : lessonActive
-                  ? "active"
-                  : "locked"
+              lessonDone ? "completed" : lessonActive ? "active" : "locked"
             }">
 
-              <div class="journey-node">
+              <button
+                class="journey-node"
+                data-journey-action="open-lesson"
+                data-lesson-id="${lesson.id}"
+                ${unlocked ? "" : "disabled"}
+                aria-label="Lektion ${index + 1} öffnen">
                 ${lessonDone ? "✓" : index + 1}
-              </div>
+              </button>
 
               <div class="journey-lesson-info">
                 <strong>${escapeHTML(lesson.title)}</strong>
-
                 <span>
                   ${
                     lessonDone
@@ -620,17 +584,14 @@ async function renderJourney() {
                         : "◇ Noch gesperrt"
                   }
                 </span>
-
                 <div class="journey-mini-progress">
-                  ${lessonCheckpoints.filter(item => item.completed).length}
-                  /${lessonCheckpoints.length} Checkpoints
+                  ${lessonCheckpoints.filter(item => item.completed).length}/${lessonCheckpoints.length} Checkpoints
                 </div>
               </div>
 
             </div>
           `;
         }).join("")}
-
       </div>
 
       ${
@@ -654,6 +615,95 @@ async function renderJourney() {
 }
 
 /* =====================================
+   OPEN LESSON OVERVIEW
+===================================== */
+
+async function openLessonOverview(lessonId) {
+  const workspace = document.getElementById("workspace");
+
+  const lessons = (await getAll("lessons"))
+    .filter(item => item.courseId === activeCourseId);
+
+  const lesson = lessons.find(item => item.id === lessonId);
+
+  if (!lesson) return;
+
+  const checkpoints = (await getAll("checkpoints"))
+    .filter(item => item.lessonId === lessonId)
+    .sort((a, b) => a.order - b.order);
+
+  const isUnlocked = checkpoints.some(item =>
+    item.status === "available" || item.completed
+  );
+
+  if (!isUnlocked) {
+    alert("Dieses Lerngebiet ist noch gesperrt. Bestehe zuerst das vorherige Exam Gate.");
+    return;
+  }
+
+  const completed = checkpoints.filter(item => item.completed).length;
+
+  workspace.innerHTML = `
+    <section class="panel journey-panel">
+
+      <button class="secondary-button"
+        data-journey-action="back-to-map">
+        ← Zurück zur Knowledge Map
+      </button>
+
+      <div class="journey-intro">
+        <div class="journey-orb">✦</div>
+        <p class="journey-eyebrow">KNOWLEDGE WORLD / LESSON</p>
+        <h2>${escapeHTML(lesson.title)}</h2>
+        <p>${escapeHTML(lesson.introduction)}</p>
+      </div>
+
+      <div class="journey-current">
+        <h3>Dein Lernmaterial</h3>
+
+        <div class="journey-content-text">
+          ${escapeHTML(lesson.content)}
+        </div>
+
+        <div class="progress-track">
+          <div class="progress-fill"
+            style="width:${checkpoints.length ? completed / checkpoints.length * 100 : 0}%">
+          </div>
+        </div>
+
+        <p>${completed} von ${checkpoints.length} Checkpoints abgeschlossen</p>
+
+        <h3>Deine Missionen</h3>
+
+        ${checkpoints.map(item => `
+          <div class="journey-material">
+            <strong>
+              ${item.completed ? "✓" : item.status === "available" ? "◉" : "◇"}
+              ${escapeHTML(item.title)}
+            </strong>
+            <span>
+              ${
+                item.completed
+                  ? "Abgeschlossen"
+                  : item.status === "available"
+                    ? "Bereit"
+                    : "Gesperrt"
+              }
+            </span>
+          </div>
+        `).join("")}
+      </div>
+
+      <button class="primary-button"
+        data-journey-action="back-to-map">
+        Zurück zur Lernreise
+      </button>
+
+    </section>
+  `;
+}
+
+/* =====================================
    CURRENT CHECKPOINT
 ===================================== */
 
@@ -668,24 +718,16 @@ function renderCurrentCheckpoint(checkpoint, lesson) {
       </span>
 
       <h3>${escapeHTML(lesson.title)}</h3>
-
       <p>${escapeHTML(lesson.introduction)}</p>
 
       <details class="journey-learning-content">
         <summary>✦ Lektion lernen und Erklärung öffnen</summary>
-
-        <div class="journey-content-text">
-          ${escapeHTML(lesson.content)}
-        </div>
+        <div class="journey-content-text">${escapeHTML(lesson.content)}</div>
       </details>
 
       <h3>${escapeHTML(checkpoint.title)}</h3>
 
-      ${
-        isExam
-          ? renderExam(checkpoint)
-          : renderQuestion(checkpoint)
-      }
+      ${isExam ? renderExam(checkpoint) : renderQuestion(checkpoint)}
 
     </div>
   `;
@@ -700,7 +742,6 @@ function renderSuccessFeedback(result) {
     <div class="journey-feedback journey-success">
 
       <div class="journey-orb">✦</div>
-
       <p class="journey-eyebrow">CHECKPOINT COMPLETED</p>
 
       <h3>✓ ${escapeHTML(result.title || "Geschafft!")}</h3>
@@ -723,9 +764,7 @@ function renderSuccessFeedback(result) {
           : ""
       }
 
-      <div class="journey-earned-xp">
-        +${result.xp || 0} XP
-      </div>
+      <div class="journey-earned-xp">+${result.xp || 0} XP</div>
 
       <button class="primary-button"
         data-journey-action="continue">
@@ -744,25 +783,17 @@ function renderQuestion(checkpoint) {
   if (feedback?.checkpointId === checkpoint.id) {
     return `
       <div class="journey-feedback">
-
         <h3>Noch nicht ganz!</h3>
-
-        <p>
-          ${escapeHTML(checkpoint.explanation)}
-        </p>
-
-        <button class="primary-button"
-          data-journey-action="continue">
+        <p>${escapeHTML(checkpoint.explanation)}</p>
+        <button class="primary-button" data-journey-action="continue">
           Noch einmal versuchen
         </button>
-
       </div>
     `;
   }
 
   return `
     <div class="journey-question">
-
       <p>${escapeHTML(checkpoint.question)}</p>
 
       ${checkpoint.options.map((option, index) => `
@@ -776,10 +807,8 @@ function renderQuestion(checkpoint) {
           </span>
 
           ${escapeHTML(option)}
-
         </button>
       `).join("")}
-
     </div>
   `;
 }
@@ -792,19 +821,14 @@ function renderExam(checkpoint) {
   if (feedback?.checkpointId === checkpoint.id) {
     return `
       <div class="journey-feedback">
-
         <h3>Prüfung noch nicht bestanden</h3>
-
         <p>
           ${feedback.score}% richtig.
           ${escapeHTML(feedback.message)}
         </p>
-
-        <button class="primary-button"
-          data-journey-action="continue">
+        <button class="primary-button" data-journey-action="continue">
           Prüfung wiederholen
         </button>
-
       </div>
     `;
   }
@@ -819,10 +843,7 @@ function renderExam(checkpoint) {
 
       ${(checkpoint.questions || []).map((question, index) => `
         <div class="journey-question">
-
-          <strong>
-            ${index + 1}. ${escapeHTML(question.question)}
-          </strong>
+          <strong>${index + 1}. ${escapeHTML(question.question)}</strong>
 
           <select name="answer-${index}" required>
             <option value="">Antwort auswählen</option>
@@ -834,7 +855,6 @@ function renderExam(checkpoint) {
             `).join("")}
 
           </select>
-
         </div>
       `).join("")}
 
@@ -883,7 +903,6 @@ async function answerCheckpoint(answerIndex, checkpointId) {
       .find(item => item.id === activeCourseId);
 
     course.xp = (course.xp || 0) + (checkpoint.xp || 10);
-
     await putRecord("courses", course);
 
     await unlockNext(checkpoint);
@@ -894,7 +913,7 @@ async function answerCheckpoint(answerIndex, checkpointId) {
     correct,
     title: checkpoint.title,
     explanation: checkpoint.explanation,
-    xp: checkpoint.xp || 10
+    xp: correct ? (checkpoint.xp || 10) : 0
   };
 
   await renderJourney();
@@ -923,10 +942,7 @@ async function submitExam(form) {
 
   const answers = questions.map((question, index) => {
     const value = form.elements[`answer-${index}`]?.value;
-
-    return value === "" || value === undefined
-      ? -1
-      : Number(value);
+    return value === "" || value === undefined ? -1 : Number(value);
   });
 
   if (answers.some(answer => answer < 0)) {
@@ -935,14 +951,10 @@ async function submitExam(form) {
   }
 
   const correctCount = questions.filter(
-    (question, index) =>
-      answers[index] === question.correctIndex
+    (question, index) => answers[index] === question.correctIndex
   ).length;
 
-  const score = Math.round(
-    correctCount / questions.length * 100
-  );
-
+  const score = Math.round(correctCount / questions.length * 100);
   const passed = score >= 80;
 
   await putRecord("attempts", {
@@ -965,7 +977,6 @@ async function submitExam(form) {
       .find(item => item.id === activeCourseId);
 
     course.xp = (course.xp || 0) + (checkpoint.xp || 50);
-
     await putRecord("courses", course);
 
     await unlockNext(checkpoint);
@@ -994,9 +1005,7 @@ async function unlockNext(current) {
     .filter(item => item.courseId === current.courseId)
     .sort((a, b) => a.order - b.order);
 
-  const next = checkpoints.find(
-    item => item.order === current.order + 1
-  );
+  const next = checkpoints.find(item => item.order === current.order + 1);
 
   if (next && next.status === "locked") {
     next.status = "available";
