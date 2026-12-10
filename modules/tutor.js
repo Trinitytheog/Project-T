@@ -1,6 +1,8 @@
 
 import { getAll } from "./database.js";
 
+const AI_URL = "https://project-t-ai.trinitysturm26.workers.dev/";
+
 export function initTutor() {
   const workspace = document.getElementById("workspace");
   if (!workspace) return;
@@ -22,6 +24,15 @@ async function openTutor(subjectId) {
 
   if (!subject) return;
 
+  const allScripts = await getAll("scripts");
+  const subjectScripts = allScripts.filter(
+    script => script.subjectId === subjectId
+  );
+
+  const readableScripts = subjectScripts.filter(
+    script => script.extractedText && script.extractedText.trim()
+  );
+
   workspace.innerHTML = `
     <div class="panel tutor-panel">
       <button id="back-to-subjects">← Back</button>
@@ -35,11 +46,14 @@ async function openTutor(subjectId) {
           Ask questions, explore difficult concepts
           and build your scientific understanding.
         </p>
+        <p>
+          ${readableScripts.length} readable script(s) available.
+        </p>
       </div>
 
       <div id="chat-messages" class="chat-messages">
         <div class="chat-message assistant">
-          Hello! I'm your learning companion.
+          Hello! I'm your AI learning companion.
           What would you like to understand today?
         </div>
       </div>
@@ -51,11 +65,11 @@ async function openTutor(subjectId) {
           required
         ></textarea>
 
-        <button type="submit">Send</button>
+        <button id="tutor-send" type="submit">Send</button>
       </form>
 
       <p class="small-note">
-        AI connection is not active yet. We will add it in a later step.
+        Your questions are processed by Gemini through Project T.
       </p>
     </div>
   `;
@@ -66,30 +80,116 @@ async function openTutor(subjectId) {
     });
 
   document.getElementById("tutor-form")
-    .addEventListener("submit", (event) => {
+    .addEventListener("submit", async (event) => {
       event.preventDefault();
 
       const input = document.getElementById("tutor-input");
+      const sendButton = document.getElementById("tutor-send");
       const messages = document.getElementById("chat-messages");
+
       const question = input.value.trim();
+      if (!question || sendButton.disabled) return;
 
-      if (!question) return;
+      addMessage(messages, question, "user");
 
-      const message = document.createElement("div");
-      message.className = "chat-message user";
-      message.textContent = question;
-
-      messages.appendChild(message);
       input.value = "";
+      sendButton.disabled = true;
+      sendButton.textContent = "Thinking...";
 
-      const notice = document.createElement("div");
-      notice.className = "chat-message assistant";
-      notice.textContent =
-        "Your AI Tutor will be connected here in a later development step.";
+      const loadingMessage = addMessage(
+        messages,
+        "I'm thinking about your question...",
+        "assistant"
+      );
 
-      messages.appendChild(notice);
-      messages.scrollTop = messages.scrollHeight;
+      try {
+        const scriptContext = readableScripts
+          .map(script => {
+            const title =
+              script.name || script.fileName || script.title || "Uploaded script";
+
+            return `SCRIPT: ${title}\n${script.extractedText}`;
+          })
+          .join("\n\n");
+
+        const limitedContext = scriptContext.slice(0, 85000);
+
+        const prompt = `
+You are the AI Tutor inside Project T., a learning platform for
+students studying science and medical biotechnology.
+
+SUBJECT: ${subject.name}
+
+YOUR TEACHING STYLE:
+- Explain difficult ideas in clear, simple German.
+- Always introduce the correct scientific Fachbegriffe.
+- Explain step by step and use examples when helpful.
+- Be friendly, patient and encouraging.
+- Do not overwhelm the student with unnecessary information.
+- Help the student understand, not just memorize.
+- Ask a short follow-up question when it would help learning.
+
+SOURCE MATERIAL:
+${limitedContext
+  ? limitedContext
+  : "No readable uploaded script is available yet."}
+
+IMPORTANT SOURCE RULES:
+- If source material is available, use it as the primary basis for
+  questions about this subject.
+- Never invent information and present it as content from the scripts.
+- If the scripts do not contain the answer, say so clearly.
+- You may add general scientific explanations, but distinguish them
+  from information found in the uploaded scripts.
+- If no script is available, explain that you are answering from
+  general scientific knowledge.
+
+STUDENT QUESTION:
+${question}
+
+Answer in German unless the student explicitly asks for another language.
+`;
+
+        const response = await fetch(AI_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ prompt })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(
+            result.details || result.error || "Gemini request failed."
+          );
+        }
+
+        if (!result.answer || !result.answer.trim()) {
+          throw new Error("Gemini returned an empty answer.");
+        }
+
+        loadingMessage.textContent = result.answer;
+
+      } catch (error) {
+        loadingMessage.textContent =
+          "Sorry, something went wrong: " + error.message;
+      } finally {
+        sendButton.disabled = false;
+        sendButton.textContent = "Send";
+        messages.scrollTop = messages.scrollHeight;
+      }
     });
+}
+
+function addMessage(container, text, type) {
+  const message = document.createElement("div");
+  message.className = "chat-message " + type;
+  message.textContent = text;
+  container.appendChild(message);
+  container.scrollTop = container.scrollHeight;
+  return message;
 }
 
 function escapeHTML(value) {
