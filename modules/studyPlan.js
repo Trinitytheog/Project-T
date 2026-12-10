@@ -2,6 +2,7 @@
 import {
   getAll,
   putRecord,
+  deleteRecord,
   makeId
 } from "./database.js";
 
