@@ -29,7 +29,10 @@ export function initStudyPlan() {
     }
 
     if (button.dataset.studyAction === "complete") {
-      await toggleTask(button.dataset.taskId, button.dataset.subjectId);
+      await toggleTask(
+        button.dataset.taskId,
+        button.dataset.subjectId
+      );
     }
   });
 
@@ -44,11 +47,12 @@ export function initStudyPlan() {
 async function openStudyPlanner(subjectId) {
   const workspace = document.getElementById("workspace");
   const subjects = await getAll("subjects");
-  const subject = subjects.find(item => item.id === subjectId);
 
+  const subject = subjects.find(item => item.id === subjectId);
   if (!subject) return;
 
   const plans = await getAll("studyPlans");
+
   const existingPlan = plans
     .filter(plan => plan.subjectId === subjectId)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
@@ -61,36 +65,60 @@ async function openStudyPlanner(subjectId) {
       <p>Build your personal path to exam day.</p>
       <h3>${escapeHTML(subject.name)}</h3>
 
-      <form id="study-plan-form">
+      <form id="study-plan-form"
+        data-subject-id="${subjectId}">
+
         <label>Exam date</label>
-        <input type="date" name="examDate" required
-          min="${todayString()}">
+        <input
+          type="date"
+          name="examDate"
+          min="${todayString()}"
+          required
+        >
 
         <h3>Which days can you study?</h3>
+
         <div class="study-days">
           ${weekdays.map(day => `
             <label>
-              <input type="checkbox" name="weekdays"
-                value="${day.value}" checked>
+              <input
+                type="checkbox"
+                name="weekdays"
+                value="${day.value}"
+                checked
+              >
               ${day.label}
             </label>
           `).join("")}
         </div>
 
         <label>Unavailable dates (one date per line)</label>
-        <textarea name="unavailableDates"
-          placeholder="2026-12-24&#10;2026-12-25"></textarea>
+        <textarea
+          name="unavailableDates"
+          placeholder="2026-12-24&#10;2026-12-25"
+        ></textarea>
 
         <label>Maximum study time per day (minutes)</label>
-        <input type="number" name="dailyMinutes"
-          min="15" max="480" value="60" required>
+        <input
+          type="number"
+          name="dailyMinutes"
+          min="15"
+          max="480"
+          value="60"
+          required
+        >
 
         <label>Topics to learn (one topic per line)</label>
-        <textarea name="topics" rows="7"
+        <textarea
+          name="topics"
+          rows="7"
           placeholder="Cell biology&#10;Enzymes&#10;Metabolism&#10;DNA replication"
-          required></textarea>
+          required
+        ></textarea>
 
-        <button type="submit">Generate my study plan</button>
+        <button type="submit">
+          Generate my study plan
+        </button>
       </form>
 
       <div id="study-plan-output"></div>
@@ -116,7 +144,9 @@ async function openStudyPlanner(subjectId) {
       existingPlan.unavailableDates.join("\n");
 
     document.querySelectorAll('[name="weekdays"]').forEach(input => {
-      input.checked = existingPlan.weekdays.includes(Number(input.value));
+      input.checked = existingPlan.weekdays.includes(
+        Number(input.value)
+      );
     });
 
     await renderStudyPlan(existingPlan.id, subjectId);
@@ -124,7 +154,7 @@ async function openStudyPlanner(subjectId) {
 }
 
 async function generateStudyPlan(form) {
-  const subjectId = await getSelectedSubjectId();
+  const subjectId = form.dataset.subjectId;
   if (!subjectId) return;
 
   const formData = new FormData(form);
@@ -145,14 +175,22 @@ async function generateStudyPlan(form) {
     .map(date => date.trim())
     .filter(Boolean);
 
-  if (!selectedDays.length || !topics.length) {
-    alert("Please select study days and enter your topics.");
+  if (!selectedDays.length) {
+    alert("Please select at least one study day.");
     return;
   }
 
-  if (!Number.isFinite(dailyMinutes) ||
-      dailyMinutes < 15 || dailyMinutes > 480) {
-    alert("Choose a daily study time between 15 and 480 minutes.");
+  if (!topics.length) {
+    alert("Please enter at least one topic.");
+    return;
+  }
+
+  if (
+    !Number.isFinite(dailyMinutes) ||
+    dailyMinutes < 15 ||
+    dailyMinutes > 480
+  ) {
+    alert("Choose between 15 and 480 minutes per day.");
     return;
   }
 
@@ -161,16 +199,20 @@ async function generateStudyPlan(form) {
     return;
   }
 
-  const validDates = unavailableDates.filter(date =>
-    /^\d{4}-\d{2}-\d{2}$/.test(date) &&
-    isValidDate(date)
+  const invalidDates = unavailableDates.filter(date =>
+    !isValidDate(date)
   );
+
+  if (invalidDates.length) {
+    alert("Please check your unavailable dates. Use YYYY-MM-DD.");
+    return;
+  }
 
   const studyDates = getStudyDates(
     todayString(),
     examDate,
     selectedDays,
-    validDates
+    unavailableDates
   );
 
   if (!studyDates.length) {
@@ -178,14 +220,22 @@ async function generateStudyPlan(form) {
     return;
   }
 
+  if (studyDates.length < topics.length) {
+    alert(
+      "There are fewer available study days than topics. " +
+      "Some topics will need to be combined or the plan extended."
+    );
+  }
+
   const planId = makeId();
 
   const plans = await getAll("studyPlans");
-  const oldPlans = plans.filter(plan => plan.subjectId === subjectId);
+  const oldPlans = plans.filter(
+    plan => plan.subjectId === subjectId
+  );
 
   for (const oldPlan of oldPlans) {
     await deleteOldTasks(oldPlan.id);
-    const { deleteRecord } = await import("./database.js");
     await deleteRecord("studyPlans", oldPlan.id);
   }
 
@@ -194,7 +244,7 @@ async function generateStudyPlan(form) {
     subjectId,
     examDate,
     weekdays: selectedDays,
-    unavailableDates: validDates,
+    unavailableDates,
     dailyMinutes,
     topics,
     createdAt: new Date().toISOString()
@@ -221,12 +271,9 @@ async function generateStudyPlan(form) {
   await renderStudyPlan(planId, subjectId);
 }
 
-async function getSelectedSubjectId() {
-  return document.querySelector("[data-current-subject]")?.dataset.currentSubject;
-}
-
-async function getStudyDates(start, end, selectedDays, unavailableDates) {
+function getStudyDates(start, end, selectedDays, unavailableDates) {
   const dates = [];
+
   let current = new Date(start + "T12:00:00Z");
   const last = new Date(end + "T12:00:00Z");
 
@@ -249,21 +296,23 @@ async function getStudyDates(start, end, selectedDays, unavailableDates) {
 async function deleteOldTasks(planId) {
   const tasks = await getAll("studyTasks");
 
-  for (const task of tasks.filter(item => item.planId === planId)) {
-    const { deleteRecord } = await import("./database.js");
+  for (const task of tasks.filter(
+    item => item.planId === planId
+  )) {
     await deleteRecord("studyTasks", task.id);
   }
 }
 
 async function renderStudyPlan(planId, subjectId) {
-  const workspace = document.getElementById("workspace");
   const tasks = await getAll("studyTasks");
 
   const planTasks = tasks
     .filter(task => task.planId === planId)
     .sort((a, b) => a.date.localeCompare(b.date));
 
-  const completed = planTasks.filter(task => task.completed).length;
+  const completed = planTasks.filter(
+    task => task.completed
+  ).length;
 
   const output = document.getElementById("study-plan-output");
   if (!output) return;
@@ -271,24 +320,30 @@ async function renderStudyPlan(planId, subjectId) {
   output.innerHTML = `
     <h3>Your daily study plan</h3>
 
-    <p>${completed} of ${planTasks.length} study sessions completed</p>
+    <p>
+      ${completed} of ${planTasks.length} study sessions completed
+    </p>
 
     <div class="progress-track">
       <div class="progress-fill"
-        style="width:${planTasks.length
-          ? completed / planTasks.length * 100
-          : 0}%">
+        style="width:${
+          planTasks.length
+            ? completed / planTasks.length * 100
+            : 0
+        }%">
       </div>
     </div>
 
     ${planTasks.map(task => `
       <div class="script-item">
         <label>
-          <input type="checkbox"
+          <input
+            type="checkbox"
             data-study-action="complete"
             data-task-id="${task.id}"
             data-subject-id="${subjectId}"
-            ${task.completed ? "checked" : ""}>
+            ${task.completed ? "checked" : ""}
+          >
           <strong>${formatDate(task.date)}</strong>
         </label>
 
@@ -301,11 +356,12 @@ async function renderStudyPlan(planId, subjectId) {
 
 async function toggleTask(taskId, subjectId) {
   const tasks = await getAll("studyTasks");
-  const task = tasks.find(item => item.id === taskId);
 
+  const task = tasks.find(item => item.id === taskId);
   if (!task) return;
 
   task.completed = !task.completed;
+
   await putRecord("studyTasks", task);
 
   await renderStudyPlan(task.planId, subjectId);
@@ -313,14 +369,19 @@ async function toggleTask(taskId, subjectId) {
 
 function todayString() {
   const date = new Date();
+
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
+
   return `${year}-${month}-${day}`;
 }
 
 function isValidDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+
   const date = new Date(value + "T12:00:00Z");
+
   return !Number.isNaN(date.getTime()) &&
     date.toISOString().slice(0, 10) === value;
 }
