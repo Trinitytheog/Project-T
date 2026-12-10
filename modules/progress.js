@@ -1,5 +1,9 @@
 
-import { getAll, putRecord, makeId } from "./database.js";
+import {
+  getAll,
+  putRecord,
+  makeId
+} from "./database.js";
 
 export function initProgress() {
   const workspace = document.getElementById("workspace");
@@ -12,14 +16,72 @@ export function initProgress() {
     if (button.dataset.progressAction === "open") {
       await openProgress(button.dataset.subjectId);
     }
+
+    if (button.dataset.progressAction === "back") {
+      workspace.innerHTML = "";
+    }
+  });
+
+  workspace.addEventListener("change", async event => {
+    if (event.target.matches("[data-progress-goal]")) {
+      const subjectId = event.target.dataset.subjectId;
+      const goal = Number(event.target.value);
+
+      await saveDailyGoal(subjectId, goal);
+      await openProgress(subjectId);
+    }
   });
 }
+
+/* =====================================
+   DATE HELPER
+===================================== */
+
+function getLocalDateKey(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
+/* =====================================
+   SAVE DAILY GOAL
+===================================== */
+
+async function saveDailyGoal(subjectId, goal) {
+  const records = await getAll("progress");
+
+  let record = records.find(item => item.subjectId === subjectId);
+
+  if (!record) {
+    record = {
+      id: makeId(),
+      subjectId,
+      dailyGoal: goal,
+      dailyXP: 0,
+      dailyDate: null,
+      lastStudyDate: null,
+      streak: 0,
+      studiedDates: []
+    };
+  } else {
+    record.dailyGoal = goal;
+  }
+
+  await putRecord("progress", record);
+}
+
+/* =====================================
+   OPEN PROGRESS DASHBOARD
+===================================== */
 
 async function openProgress(subjectId) {
   const workspace = document.getElementById("workspace");
 
   const subjects = await getAll("subjects");
   const subject = subjects.find(item => item.id === subjectId);
+
   if (!subject) return;
 
   const courses = (await getAll("courses"))
@@ -31,36 +93,26 @@ async function openProgress(subjectId) {
     .filter(item => courseIds.includes(item.courseId));
 
   const completed = checkpoints.filter(item => item.completed).length;
+
   const total = checkpoints.length;
 
   const percentage = total
     ? Math.round(completed / total * 100)
     : 0;
 
-  const xp = courses.reduce((sum, course) => sum + (course.xp || 0), 0);
+  const xp = courses.reduce(
+    (sum, course) => sum + (course.xp || 0),
+    0
+  );
 
   const level = Math.floor(xp / 100) + 1;
   const levelXP = xp % 100;
 
-  const attempts = (await getAll("attempts"))
-    .filter(item => courseIds.includes(item.courseId));
+  const progressRecords = await getAll("progress");
 
-  const examResults = attempts.filter(item =>
-    item.score !== undefined || item.percentage !== undefined
+  let progressRecord = progressRecords.find(
+    item => item.subjectId === subjectId
   );
-
-  const average = examResults.length
-    ? Math.round(
-        examResults.reduce(
-          (sum, item) => sum + (item.score ?? item.percentage ?? 0), 0
-        ) / examResults.length
-      )
-    : null;
-
-  const today = new Date().toISOString().slice(0, 10);
-
-  let progressRecord = (await getAll("progress"))
-    .find(item => item.subjectId === subjectId);
 
   if (!progressRecord) {
     progressRecord = {
@@ -68,22 +120,60 @@ async function openProgress(subjectId) {
       subjectId,
       dailyGoal: 20,
       dailyXP: 0,
+      dailyDate: null,
       lastStudyDate: null,
       streak: 0,
       studiedDates: []
     };
+
+    await putRecord("progress", progressRecord);
   }
 
-  if (!Array.isArray(progressRecord.studiedDates)) {
-    progressRecord.studiedDates = [];
-  }
+  const today = getLocalDateKey();
 
   const dailyXP = progressRecord.dailyDate === today
     ? progressRecord.dailyXP || 0
     : 0;
 
-  const goal = progressRecord.dailyGoal || 20;
-  const dailyPercentage = Math.min(100, Math.round(dailyXP / goal * 100));
+  const dailyGoal = progressRecord.dailyGoal || 20;
+
+  const dailyPercentage = Math.min(
+    100,
+    Math.round(dailyXP / dailyGoal * 100)
+  );
+
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+
+  const yesterdayKey = getLocalDateKey(yesterday);
+
+  const lastStudyDate = progressRecord.lastStudyDate;
+
+  const streak = (
+    lastStudyDate === today || lastStudyDate === yesterdayKey
+  )
+    ? progressRecord.streak || 0
+    : 0;
+
+  const attempts = (await getAll("attempts"))
+    .filter(item => courseIds.includes(item.courseId));
+
+  const examResults = attempts.filter(item =>
+    typeof item.score === "number"
+  );
+
+  const averageExam = examResults.length
+    ? Math.round(
+        examResults.reduce((sum, item) => sum + item.score, 0) /
+        examResults.length
+      )
+    : null;
+
+  const passedExams = examResults.filter(item => item.passed).length;
+
+  const perfectExams = examResults.filter(item =>
+    item.passed && item.score === 100
+  ).length;
 
   const achievements = [
     {
@@ -94,62 +184,60 @@ async function openProgress(subjectId) {
     },
     {
       title: "Knowledge Seeker",
-      description: "10 Checkpoints abgeschlossen",
+      description: "10 Checkpoints gemeistert",
       unlocked: completed >= 10,
       icon: "◈"
     },
     {
       title: "Exam Warrior",
       description: "Dein erstes Exam Gate bestanden",
-      unlocked: examResults.some(item => item.passed),
-      icon: "⚡"
+      unlocked: passedExams >= 1,
+      icon: "⚔"
     },
     {
       title: "Century Club",
       description: "100 XP gesammelt",
       unlocked: xp >= 100,
-      icon: "✧"
+      icon: "★"
     },
     {
       title: "Perfect Focus",
       description: "Eine Prüfung mit 100 % bestanden",
-      unlocked: examResults.some(item =>
-        (item.score ?? item.percentage) === 100 && item.passed
-      ),
+      unlocked: perfectExams >= 1,
       icon: "◎"
     },
     {
       title: "Knowledge Master",
-      description: "Eine Learning Journey abgeschlossen",
-      unlocked: percentage === 100 && total > 0,
-      icon: "❖"
+      description: "Alle Checkpoints abgeschlossen",
+      unlocked: total > 0 && completed === total,
+      icon: "✧"
     }
   ];
 
-  const unlocked = achievements.filter(item => item.unlocked).length;
-
-  await putRecord("progress", progressRecord);
+  const unlockedAchievements = achievements.filter(
+    item => item.unlocked
+  ).length;
 
   workspace.innerHTML = `
-    <section class="panel journey-panel">
+    <section class="panel journey-panel progress-dashboard">
 
       <button class="secondary-button"
-        id="progress-back">
+        data-progress-action="back">
         ← Zurück
       </button>
 
-      <div class="journey-intro">
-        <div class="journey-orb">✦</div>
-        <p class="journey-eyebrow">PROJECT T. / YOUR EVOLUTION</p>
+      <div class="journey-header">
+        <p class="journey-eyebrow">PROJECT T. / YOUR PROGRESS</p>
         <h2>${escapeHTML(subject.name)} Progress</h2>
-        <p>Jede gelernte Verbindung bringt dich weiter.</p>
+        <p class="muted">
+          Dein Wissen wächst mit jedem Lernschritt.
+        </p>
       </div>
 
       <div class="journey-stats">
-
         <div>
           <strong>${xp}</strong>
-          <span>Total XP</span>
+          <span>Gesamt-XP</span>
         </div>
 
         <div>
@@ -158,57 +246,157 @@ async function openProgress(subjectId) {
         </div>
 
         <div>
-          <strong>${progressRecord.streak || 0}</strong>
-          <span>Day Streak</span>
+          <strong>${streak} 🔥</strong>
+          <span>Tage Streak</span>
         </div>
-
       </div>
 
       <div class="journey-current">
 
-        <p class="journey-eyebrow">YOUR CURRENT LEVEL</p>
-        <h2>Level ${level}</h2>
+        <div class="journey-section-heading">
+          <span>01</span>
+          <h3>Dein Level</h3>
+        </div>
+
+        <div class="progress-level-row">
+          <strong>LEVEL ${level}</strong>
+          <span>${levelXP}/100 XP</span>
+        </div>
 
         <div class="progress-track">
           <div class="progress-fill" style="width:${levelXP}%"></div>
         </div>
 
-        <p>${levelXP} / 100 XP bis Level ${level + 1}</p>
+        <p class="muted">
+          Noch ${100 - levelXP} XP bis zum nächsten Level.
+        </p>
 
       </div>
 
       <div class="journey-current">
 
-        <p class="journey-eyebrow">DAILY MISSION</p>
-        <h3>Dein tägliches Lernziel</h3>
+        <div class="journey-section-heading">
+          <span>02</span>
+          <h3>Dein tägliches Lernziel</h3>
+        </div>
+
+        <label for="daily-goal">Tagesziel auswählen</label>
+
+        <select
+          id="daily-goal"
+          data-progress-goal
+          data-subject-id="${subjectId}">
+
+          <option value="10" ${dailyGoal === 10 ? "selected" : ""}>
+            10 XP – entspannt
+          </option>
+
+          <option value="20" ${dailyGoal === 20 ? "selected" : ""}>
+            20 XP – ausgewogen
+          </option>
+
+          <option value="30" ${dailyGoal === 30 ? "selected" : ""}>
+            30 XP – fokussiert
+          </option>
+
+          <option value="50" ${dailyGoal === 50 ? "selected" : ""}>
+            50 XP – intensiv
+          </option>
+
+        </select>
+
+        <div class="progress-level-row">
+          <strong>${dailyXP}/${dailyGoal} XP</strong>
+          <span>${dailyPercentage}%</span>
+        </div>
 
         <div class="progress-track">
           <div class="progress-fill" style="width:${dailyPercentage}%"></div>
         </div>
 
-        <p>${dailyXP} / ${goal} XP heute</p>
-
-        <label for="daily-goal">Tägliches XP-Ziel</label>
-
-        <select id="daily-goal">
-          <option value="10" ${goal === 10 ? "selected" : ""}>10 XP</option>
-          <option value="20" ${goal === 20 ? "selected" : ""}>20 XP</option>
-          <option value="30" ${goal === 30 ? "selected" : ""}>30 XP</option>
-          <option value="50" ${goal === 50 ? "selected" : ""}>50 XP</option>
-        </select>
-
-        <button class="primary-button" id="save-daily-goal">
-          Lernziel speichern
-        </button>
+        <p class="muted">
+          ${
+            dailyXP >= dailyGoal
+              ? "✦ Tagesziel erreicht. Stark gemacht!"
+              : `Noch ${dailyGoal - dailyXP} XP bis zu deinem Tagesziel.`
+          }
+        </p>
 
       </div>
 
       <div class="journey-current">
 
-        <p class="journey-eyebrow">YOUR ACHIEVEMENTS</p>
-        <h3>Deine Erfolge</h3>
+        <div class="journey-section-heading">
+          <span>03</span>
+          <h3>Deine Knowledge World</h3>
+        </div>
 
-        <div class="journey-achievements">
+        <div class="progress-level-row">
+          <strong>${completed} von ${total} Checkpoints</strong>
+          <span>${percentage}%</span>
+        </div>
+
+        <div class="progress-track">
+          <div class="progress-fill" style="width:${percentage}%"></div>
+        </div>
+
+        <p class="muted">
+          ${percentage === 100 && total > 0
+            ? "Alle Checkpoints abgeschlossen!"
+            : "Jeder abgeschlossene Checkpoint bringt dich weiter."}
+        </p>
+
+      </div>
+
+      <div class="journey-current">
+
+        <div class="journey-section-heading">
+          <span>04</span>
+          <h3>Prüfungsergebnisse</h3>
+        </div>
+
+        ${
+          averageExam === null
+            ? `
+              <p class="muted">
+                Noch keine Prüfungsergebnisse vorhanden.
+                Sobald du ein Exam Gate absolvierst, erscheinen sie hier.
+              </p>
+            `
+            : `
+              <div class="journey-stats">
+                <div>
+                  <strong>${averageExam}%</strong>
+                  <span>Durchschnitt</span>
+                </div>
+
+                <div>
+                  <strong>${passedExams}</strong>
+                  <span>Bestanden</span>
+                </div>
+
+                <div>
+                  <strong>${examResults.length}</strong>
+                  <span>Versuche</span>
+                </div>
+              </div>
+            `
+        }
+
+      </div>
+
+      <div class="journey-current">
+
+        <div class="journey-section-heading">
+          <span>05</span>
+          <h3>Achievements</h3>
+        </div>
+
+        <p class="muted">
+          ${unlockedAchievements} von ${achievements.length} Erfolgen freigeschaltet
+        </p>
+
+        <div class="progress-achievements">
 
           ${achievements.map(item => `
             <div class="journey-material ${
@@ -230,59 +418,15 @@ async function openProgress(subjectId) {
 
         </div>
 
-        <p>${unlocked} von ${achievements.length} Erfolgen freigeschaltet</p>
-
-      </div>
-
-      <div class="journey-current">
-
-        <p class="journey-eyebrow">YOUR KNOWLEDGE</p>
-        <h3>Dein Lernfortschritt</h3>
-
-        <h2>${percentage}%</h2>
-
-        <div class="progress-track">
-          <div class="progress-fill" style="width:${percentage}%"></div>
-        </div>
-
-        <p>${completed} von ${total} Checkpoints abgeschlossen</p>
-
-        <div class="journey-stats">
-          <div>
-            <strong>${examResults.length}</strong>
-            <span>Prüfungen</span>
-          </div>
-
-          <div>
-            <strong>${average === null ? "—" : average + "%"}</strong>
-            <span>Durchschnitt</span>
-          </div>
-        </div>
-
       </div>
 
     </section>
   `;
-
-  document.getElementById("progress-back")
-    .addEventListener("click", () => {
-      workspace.innerHTML = "";
-    });
-
-  document.getElementById("save-daily-goal")
-    .addEventListener("click", async () => {
-      const selectedGoal = Number(
-        document.getElementById("daily-goal").value
-      );
-
-      progressRecord.dailyGoal = selectedGoal;
-
-      await putRecord("progress", progressRecord);
-
-      alert("Dein tägliches Lernziel wurde gespeichert.");
-      await openProgress(subjectId);
-    });
 }
+
+/* =====================================
+   HTML HELPER
+===================================== */
 
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
