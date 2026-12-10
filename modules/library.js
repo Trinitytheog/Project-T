@@ -8,361 +8,487 @@ import {
 
 const AI_URL = "https://project-t-ai.trinitysturm26.workers.dev/";
 
-let pdfjsLibrary = null;
+let pdfjs = null;
+let activeSubjectId = null;
 
-async function loadPDFLibrary() {
-  if (pdfjsLibrary) return pdfjsLibrary;
+async function loadPDFJS() {
+  if (pdfjs) return pdfjs;
 
-  pdfjsLibrary = await import(
+  pdfjs = await import(
     "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs"
   );
 
-  pdfjsLibrary.GlobalWorkerOptions.workerSrc =
+  pdfjs.GlobalWorkerOptions.workerSrc =
     "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs";
 
-  return pdfjsLibrary;
-}
-
-export function initLibrary() {
-  const workspace = document.getElementById("workspace");
-  if (!workspace) return;
-
-  workspace.addEventListener("click", async (event) => {
-    const button = event.target.closest("[data-library-action]");
-    if (!button) return;
-
-    if (button.dataset.libraryAction === "open") {
-      await openLibrary(button.dataset.subjectId);
-    }
-  });
-}
-
-async function openLibrary(subjectId) {
-  const workspace = document.getElementById("workspace");
-  const subjects = await getAll("subjects");
-  const subject = subjects.find(item => item.id === subjectId);
-
-  if (!subject) return;
-
-  const scripts = await getAll("scripts");
-  const subjectScripts = scripts.filter(
-    script => script.subjectId === subjectId
-  );
-
-  workspace.innerHTML = `
-    <div class="panel">
-      <button id="back-to-subjects">← Back</button>
-
-      <h2>${escapeHTML(subject.icon)} ${escapeHTML(subject.name)}</h2>
-      <h3>Your script archive</h3>
-
-      <label for="script-upload">Upload PDF scripts</label>
-      <input
-        type="file"
-        id="script-upload"
-        accept="application/pdf"
-        multiple
-      >
-
-      <div id="script-list">
-        ${subjectScripts.map(script => `
-          <div class="script-item">
-            <h4>${escapeHTML(script.name)}</h4>
-
-            <button data-script-action="open" data-id="${script.id}">
-              Open PDF
-            </button>
-
-            <button data-script-action="extract" data-id="${script.id}">
-              ${script.extractedText ? "Text erneut auslesen" : "Text erkennen"}
-            </button>
-
-            ${
-              script.extractedText
-                ? `
-                  <button data-script-action="generate-report" data-id="${script.id}">
-                    ${script.learningReport ? "Lernbericht erneuern" : "Lernbericht erstellen"}
-                  </button>
-
-                  <p>✓ Text erkannt – ${script.pageCount || "?"} Seiten</p>
-
-                  <details>
-                    <summary>Textvorschau anzeigen</summary>
-                    <pre class="extracted-preview">${escapeHTML(
-                      script.extractedText.slice(0, 3000)
-                    )}</pre>
-                    <p>Gesamter erkannter Text: ${script.extractedText.length} Zeichen</p>
-                  </details>
-
-                  ${
-                    script.learningReport
-                      ? `
-                        <details>
-                          <summary>📖 Lernbericht ansehen</summary>
-                          <p class="small-note">
-                            Erstellt: ${escapeHTML(
-                              script.learningReportAt
-                                ? new Date(script.learningReportAt).toLocaleString("de-DE")
-                                : "Datum unbekannt"
-                            )}
-                          </p>
-                          <div style="white-space:pre-wrap; line-height:1.6;">${escapeHTML(
-                            script.learningReport
-                          )}</div>
-                        </details>
-                      `
-                      : ""
-                  }
-                `
-                : `<p>Noch kein Text ausgelesen.</p>`
-            }
-
-            <button data-script-action="rename" data-id="${script.id}">
-              Rename
-            </button>
-
-            <button data-script-action="delete" data-id="${script.id}">
-              Delete
-            </button>
-          </div>
-        `).join("")}
-      </div>
-
-      <p id="library-status"></p>
-    </div>
-  `;
-
-  document.getElementById("back-to-subjects")
-    .addEventListener("click", () => {
-      workspace.innerHTML = "";
-    });
-
-  document.getElementById("script-upload")
-    .addEventListener("change", async (event) => {
-      const files = Array.from(event.target.files || []);
-
-      for (const file of files) {
-        if (file.type !== "application/pdf") continue;
-
-        await putRecord("scripts", {
-          id: makeId(),
-          subjectId,
-          name: file.name,
-          file,
-          uploadedAt: new Date().toISOString(),
-          extractedText: "",
-          pageCount: 0,
-          learningReport: ""
-        });
-      }
-
-      await openLibrary(subjectId);
-    });
-
-  document.getElementById("script-list")
-    .addEventListener("click", async (event) => {
-      const button = event.target.closest("[data-script-action]");
-      if (!button) return;
-
-      const scriptsNow = await getAll("scripts");
-      const script = scriptsNow.find(
-        item => item.id === button.dataset.id
-      );
-
-      if (!script) return;
-
-      const action = button.dataset.scriptAction;
-
-      if (action === "open") {
-        const url = URL.createObjectURL(script.file);
-        window.open(url, "_blank");
-      }
-
-      if (action === "extract") {
-        const status = document.getElementById("library-status");
-        button.disabled = true;
-        button.textContent = "PDF wird gelesen ...";
-        status.textContent = "Project T. liest dein PDF gerade aus.";
-
-        try {
-          const pdfjs = await loadPDFLibrary();
-          const buffer = await script.file.arrayBuffer();
-
-          const pdf = await pdfjs.getDocument({
-            data: new Uint8Array(buffer)
-          }).promise;
-
-          let completeText = "";
-
-          for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
-            const page = await pdf.getPage(pageNumber);
-            const content = await page.getTextContent();
-
-            const pageText = content.items
-              .filter(item => item.str && item.str.trim())
-              .map(item => item.str)
-              .join(" ");
-
-            completeText +=
-              `\n\n--- SEITE ${pageNumber} ---\n\n${pageText}`;
-          }
-
-          script.extractedText = completeText.trim();
-          script.pageCount = pdf.numPages;
-          script.extractedAt = new Date().toISOString();
-
-          await putRecord("scripts", script);
-
-          if (!script.extractedText) {
-            status.textContent =
-              "Es wurde kein Text erkannt. Vielleicht ist dein PDF ein Scan oder besteht aus Bildern.";
-          } else {
-            status.textContent =
-              `Erfolgreich! ${pdf.numPages} Seiten wurden ausgelesen und gespeichert.`;
-          }
-
-          await openLibrary(subjectId);
-
-        } catch (error) {
-          console.error(error);
-          status.textContent = "Fehler beim Auslesen: " + error.message;
-          button.disabled = false;
-          button.textContent = "Erneut versuchen";
-        }
-      }
-
-      if (action === "generate-report") {
-        const status = document.getElementById("library-status");
-
-        button.disabled = true;
-        button.textContent = "Lernbericht wird erstellt ...";
-        status.textContent =
-          "Gemini analysiert dein Skript. Das kann einen Moment dauern.";
-
-        try {
-          if (!script.extractedText || !script.extractedText.trim()) {
-            throw new Error("Bitte lies zuerst den PDF-Text aus.");
-          }
-
-          if (script.extractedText.length > 75000) {
-            throw new Error(
-              "Dieses Skript ist für einen einzelnen KI-Aufruf zu lang. Wir werden dafür eine Aufteilung in mehrere Abschnitte ergänzen."
-            );
-          }
-
-          const prompt = `
-Du bist der wissenschaftliche Lernassistent von Project T.
-Erstelle einen kompakten, aber vollständigen und klausurorientierten Lernbericht.
-
-FACH: ${subject.name}
-SKRIPT: ${script.name}
-
-AUFBAU DES LERNBERICHTS:
-
-1. Inhaltsübersicht
-Beginne mit einer kurzen Gliederung der Themen.
-
-2. Lernbericht
-Erkläre alle fachlich relevanten Inhalte aus dem Skript.
-Verwende klare Überschriften und sinnvolle Unterüberschriften.
-Erkläre schwierige Sachverhalte in einfacher deutscher Sprache.
-Nenne die korrekten wissenschaftlichen Fachbegriffe und definiere sie.
-Berücksichtige Definitionen, Formeln, Reaktionsgleichungen,
-Mechanismen, Abläufe, Zusammenhänge und Beispiele.
-Erkläre Ursache und Wirkung sowie wichtige Prozessschritte.
-Nutze kurze Absätze und übersichtliche Stichpunkte.
-
-3. Klausurwissen
-Hebe wichtige Definitionen, Formeln, Zusammenhänge und typische
-Verständnisfragen hervor.
-
-4. Zusammenfassung
-Fasse die wichtigsten Erkenntnisse am Ende kompakt zusammen.
-
-WICHTIGE REGELN:
-- Verwende ausschließlich Informationen aus dem bereitgestellten Skript.
-- Lasse keine fachlich relevanten Themen aus.
-- Erfinde keine zusätzlichen Inhalte, Formeln oder Beispiele.
-- Wenn eine Information im Text nicht eindeutig ist, kennzeichne das.
-- Behalte wichtige Fachbegriffe und ihre korrekte Schreibweise bei.
-- Schreibe verständlich, aber wissenschaftlich korrekt.
-- Vermeide lange Einleitungen und unnötige Wiederholungen.
-- Der Lernbericht soll zum Verstehen und zur Klausurvorbereitung dienen.
-- Antworte vollständig auf Deutsch.
-
-ORIGINALTEXT DES SKRIPTS:
-
-${script.extractedText}
-`;
-
-          const response = await fetch(AI_URL, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json"
-            },
-            body: JSON.stringify({ prompt })
-          });
-
-          const result = await response.json();
-
-          if (!response.ok) {
-            throw new Error(
-              result.details || result.error || "Gemini request failed."
-            );
-          }
-
-          if (!result.answer || !result.answer.trim()) {
-            throw new Error("Gemini hat keinen Lernbericht zurückgegeben.");
-          }
-
-          script.learningReport = result.answer;
-          script.learningReportAt = new Date().toISOString();
-
-          await putRecord("scripts", script);
-
-          await openLibrary(subjectId);
-
-          const newStatus = document.getElementById("library-status");
-          if (newStatus) {
-            newStatus.textContent =
-              "Dein Lernbericht wurde erstellt und gespeichert!";
-          }
-
-        } catch (error) {
-          console.error(error);
-          status.textContent =
-            "Fehler beim Erstellen des Lernberichts: " + error.message;
-
-          button.disabled = false;
-          button.textContent = "Erneut versuchen";
-        }
-      }
-
-      if (action === "rename") {
-        const newName = prompt("New script name:", script.name);
-
-        if (newName && newName.trim()) {
-          script.name = newName.trim();
-          await putRecord("scripts", script);
-          await openLibrary(subjectId);
-        }
-      }
-
-      if (action === "delete") {
-        if (confirm(`Delete "${script.name}"?`)) {
-          await deleteRecord("scripts", script.id);
-          await openLibrary(subjectId);
-        }
-      }
-    });
+  return pdfjs;
 }
 
 function escapeHTML(value) {
-  return String(value).replace(/[&<>"']/g, char => ({
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
     "&": "&amp;",
     "<": "&lt;",
     ">": "&gt;",
     '"': "&quot;",
     "'": "&#039;"
   })[char]);
+}
+
+function formatSize(bytes) {
+  if (!bytes) return "Unbekannte Größe";
+  return (bytes / 1024 / 1024).toFixed(2) + " MB";
+}
+
+function getWorkspace() {
+  return document.getElementById("workspace");
+}
+
+async function getSubjectScripts() {
+  const scripts = await getAll("scripts");
+
+  return scripts
+    .filter(script => script.subjectId === activeSubjectId)
+    .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+}
+
+export function initLibrary() {
+  const workspace = getWorkspace();
+  if (!workspace) return;
+
+  workspace.addEventListener("click", async event => {
+    const button = event.target.closest("button");
+    if (!button) return;
+
+    if (button.dataset.libraryAction === "open") {
+      activeSubjectId =
+        button.dataset.subjectId ||
+        workspace.dataset.subjectId ||
+        activeSubjectId;
+
+      if (!activeSubjectId) {
+        const subjects = await getAll("subjects");
+
+        if (subjects.length === 1) {
+          activeSubjectId = subjects[0].id;
+        } else {
+          workspace.innerHTML = `
+            <section class="panel">
+              <h2>Script Library</h2>
+              <p>Wähle zuerst ein Fach aus.</p>
+              ${subjects.map(subject => `
+                <button class="primary-button"
+                  data-library-subject="${escapeHTML(subject.id)}">
+                  ${escapeHTML(subject.name)}
+                </button>
+              `).join("")}
+            </section>
+          `;
+          return;
+        }
+      }
+
+      await renderLibrary();
+      return;
+    }
+
+    if (button.dataset.librarySubject) {
+      activeSubjectId = button.dataset.librarySubject;
+      await renderLibrary();
+      return;
+    }
+
+    if (button.dataset.libraryAction === "upload") {
+      document.getElementById("library-file-input")?.click();
+      return;
+    }
+
+    if (button.dataset.libraryAction === "extract") {
+      await extractText(button.dataset.id);
+      return;
+    }
+
+    if (button.dataset.libraryAction === "summarize") {
+      await createSummary(button.dataset.id);
+      return;
+    }
+
+    if (button.dataset.libraryAction === "save-summary") {
+      await saveSummary(button.dataset.id);
+      return;
+    }
+
+    if (button.dataset.libraryAction === "edit-summary") {
+      toggleSummaryEditor(button.dataset.id);
+      return;
+    }
+
+    if (button.dataset.libraryAction === "open-pdf") {
+      await openPDF(button.dataset.id);
+      return;
+    }
+
+    if (button.dataset.libraryAction === "rename") {
+      await renameScript(button.dataset.id);
+      return;
+    }
+
+    if (button.dataset.libraryAction === "delete") {
+      await removeScript(button.dataset.id);
+    }
+  });
+
+  workspace.addEventListener("change", async event => {
+    if (event.target.id === "library-file-input") {
+      await uploadFiles(event.target.files);
+      event.target.value = "";
+    }
+  });
+}
+
+async function renderLibrary() {
+  const workspace = getWorkspace();
+  const scripts = await getSubjectScripts();
+
+  workspace.innerHTML = `
+    <section class="panel">
+      <h2>Script Library</h2>
+      <p>Dein persönliches Archiv für Vorlesungsskripte und Lernmaterialien.</p>
+
+      <input
+        type="file"
+        id="library-file-input"
+        accept=".pdf,application/pdf"
+        multiple
+        hidden
+      >
+
+      <button class="primary-button" data-library-action="upload">
+        + PDF hochladen
+      </button>
+
+      <div class="library-list">
+        ${scripts.length ? scripts.map(script => `
+          <article class="panel library-item">
+            <h3>${escapeHTML(script.name)}</h3>
+            <p>${formatSize(script.size)} · ${script.pageCount || "?"} Seiten</p>
+
+            <div class="library-actions">
+              <button data-library-action="open-pdf"
+                data-id="${escapeHTML(script.id)}">PDF öffnen</button>
+
+              <button data-library-action="extract"
+                data-id="${escapeHTML(script.id)}">
+                ${script.extractedText ? "Text erneut auslesen" : "Text erkennen"}
+              </button>
+
+              <button data-library-action="summarize"
+                data-id="${escapeHTML(script.id)}">
+                ${script.learningReport ? "AI Summary erneuern" : "AI Summary erstellen"}
+              </button>
+
+              <button data-library-action="rename"
+                data-id="${escapeHTML(script.id)}">Umbenennen</button>
+
+              <button data-library-action="delete"
+                data-id="${escapeHTML(script.id)}">Löschen</button>
+            </div>
+
+            ${script.extractedText ? `
+              <details>
+                <summary>Erkannten PDF-Text ansehen</summary>
+                <pre>${escapeHTML(script.extractedText.slice(0, 3000))}</pre>
+              </details>
+            ` : ""}
+
+            ${script.learningReport ? `
+              <details class="summary-view" open>
+                <summary>AI Summary ansehen</summary>
+                <div class="summary-content">
+                  <textarea
+                    id="summary-editor-${escapeHTML(script.id)}"
+                    rows="22"
+                    readonly
+                  >${escapeHTML(script.learningReport)}</textarea>
+
+                  <div class="library-actions">
+                    <button data-library-action="edit-summary"
+                      data-id="${escapeHTML(script.id)}">
+                      Zusammenfassung bearbeiten
+                    </button>
+
+                    <button data-library-action="save-summary"
+                      data-id="${escapeHTML(script.id)}"
+                      hidden>
+                      Änderungen speichern
+                    </button>
+                  </div>
+
+                  <p class="summary-date">
+                    Zuletzt gespeichert:
+                    ${script.learningReportAt
+                      ? new Date(script.learningReportAt).toLocaleString("de-DE")
+                      : "Unbekannt"}
+                  </p>
+                </div>
+              </details>
+            ` : ""}
+          </article>
+        `).join("") : `
+          <p>Noch keine Skripte vorhanden. Lade dein erstes PDF hoch.</p>
+        `}
+      </div>
+    </section>
+  `;
+}
+
+async function uploadFiles(files) {
+  if (!files || !files.length) return;
+
+  for (const file of files) {
+    if (file.type !== "application/pdf" &&
+        !file.name.toLowerCase().endsWith(".pdf")) {
+      alert("Bitte lade nur PDF-Dateien hoch.");
+      continue;
+    }
+
+    await putRecord("scripts", {
+      id: makeId(),
+      subjectId: activeSubjectId,
+      name: file.name,
+      file,
+      size: file.size,
+      pageCount: 0,
+      extractedText: "",
+      learningReport: "",
+      createdAt: new Date().toISOString()
+    });
+  }
+
+  await renderLibrary();
+}
+
+async function openPDF(id) {
+  const script = await getScript(id);
+  if (!script || !script.file) {
+    alert("Die PDF-Datei wurde nicht gefunden.");
+    return;
+  }
+
+  const url = URL.createObjectURL(script.file);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.target = "_blank";
+  link.rel = "noopener";
+  link.click();
+
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+async function extractText(id) {
+  const script = await getScript(id);
+  if (!script) return;
+
+  try {
+    const library = await loadPDFJS();
+    const buffer = await script.file.arrayBuffer();
+
+    const pdf = await library.getDocument({
+      data: new Uint8Array(buffer)
+    }).promise;
+
+    let fullText = "";
+
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+      const page = await pdf.getPage(pageNumber);
+      const content = await page.getTextContent();
+
+      const pageText = content.items
+        .map(item => item.str || "")
+        .join(" ");
+
+      fullText += `\n\n--- Seite ${pageNumber} ---\n${pageText}`;
+    }
+
+    script.extractedText = fullText.trim();
+    script.pageCount = pdf.numPages;
+
+    await putRecord("scripts", script);
+
+    alert("PDF-Text wurde erfolgreich ausgelesen.");
+    await renderLibrary();
+
+  } catch (error) {
+    console.error(error);
+    alert("Der PDF-Text konnte nicht ausgelesen werden: " + error.message);
+  }
+}
+
+async function createSummary(id) {
+  const script = await getScript(id);
+  if (!script) return;
+
+  if (!script.extractedText) {
+    alert("Bitte lies zuerst den Text aus dem PDF aus.");
+    return;
+  }
+
+  if (script.extractedText.length > 75000) {
+    alert(
+      "Dieses Skript ist für eine einzelne Anfrage zu lang. " +
+      "Wir werden später eine Funktion ergänzen, die große Skripte in Abschnitte aufteilt."
+    );
+    return;
+  }
+
+  const button = getWorkspace().querySelector(
+    `[data-library-action="summarize"][data-id="${CSS.escape(id)}"]`
+  );
+
+  if (button) {
+    button.disabled = true;
+    button.textContent = "AI Summary wird erstellt …";
+  }
+
+  const prompt = `
+Du bist die AI Summary von Project T., einer wissenschaftlichen Lernplattform für Medizinische Biotechnologie.
+
+Erstelle aus dem folgenden Vorlesungsskript eine kompakte, übersichtliche und klausurorientierte Zusammenfassung.
+
+ZIEL:
+Die Zusammenfassung soll deutlich kürzer als das Original sein, aber alle fachlich relevanten Lerninhalte enthalten. Orientiere dich ungefähr an 10–20 % der ursprünglichen Textmenge, sofern das ohne fachliche Informationsverluste möglich ist.
+
+STRUKTUR:
+
+1. INHALTSÜBERSICHT
+Kurze Gliederung aller behandelten Themen.
+
+2. ZUSAMMENFASSUNG
+- Klare Überschriften und Unterüberschriften.
+- Kurze Stichpunkte statt langer Fließtexte.
+- Fachbegriffe mit einfachen, präzisen Definitionen.
+- Wichtige Formeln und Reaktionsgleichungen.
+- Mechanismen und Abläufe in nachvollziehbaren Schritten.
+- Ursache-Wirkungs-Zusammenhänge.
+- Tabellen, wenn sie Inhalte sinnvoll vergleichen.
+- Beispiele nur, wenn sie im Skript enthalten sind.
+
+3. KLAUSURWISSEN
+Die wichtigsten Definitionen, Formeln, Prozesse und Zusammenhänge.
+
+4. KURZFAZIT
+Eine kompakte Wiederholung der wichtigsten Erkenntnisse.
+
+REGELN:
+- Verwende ausschließlich das bereitgestellte Skript.
+- Lasse keine fachlich relevanten Themen aus.
+- Entferne Wiederholungen, lange Einleitungen und unnötige Ausschmückungen.
+- Vereinfache die Sprache, aber behalte korrekte Fachbegriffe.
+- Erfinde keine Informationen.
+- Kennzeichne unklare oder im Skript fehlende Informationen.
+- Schreibe übersichtlich und lernfreundlich.
+- Antworte auf Deutsch, auch wenn das Original auf Englisch ist.
+
+SKRIPT:
+${script.extractedText}
+`;
+
+  try {
+    const response = await fetch(AI_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ prompt })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.answer) {
+      throw new Error(result.error || result.details || "Keine Antwort von der KI erhalten.");
+    }
+
+    script.learningReport = result.answer;
+    script.learningReportAt = new Date().toISOString();
+
+    await putRecord("scripts", script);
+
+    alert("Deine AI Summary wurde erstellt und gespeichert.");
+    await renderLibrary();
+
+  } catch (error) {
+    console.error(error);
+    alert("Die AI Summary konnte nicht erstellt werden: " + error.message);
+
+    if (button) {
+      button.disabled = false;
+      button.textContent = "AI Summary erstellen";
+    }
+  }
+}
+
+function toggleSummaryEditor(id) {
+  const editor = document.getElementById(`summary-editor-${id}`);
+  if (!editor) return;
+
+  const article = editor.closest(".summary-content");
+  const saveButton = article.querySelector(
+    '[data-library-action="save-summary"]'
+  );
+  const editButton = article.querySelector(
+    '[data-library-action="edit-summary"]'
+  );
+
+  editor.readOnly = false;
+  editor.focus();
+
+  saveButton.hidden = false;
+  editButton.hidden = true;
+}
+
+async function saveSummary(id) {
+  const script = await getScript(id);
+  const editor = document.getElementById(`summary-editor-${id}`);
+
+  if (!script || !editor) return;
+
+  script.learningReport = editor.value;
+  script.learningReportAt = new Date().toISOString();
+
+  await putRecord("scripts", script);
+
+  alert("Deine Änderungen wurden gespeichert.");
+  await renderLibrary();
+}
+
+async function renameScript(id) {
+  const script = await getScript(id);
+  if (!script) return;
+
+  const newName = prompt("Neuer Name für dein Skript:", script.name);
+  if (!newName || !newName.trim()) return;
+
+  script.name = newName.trim();
+  await putRecord("scripts", script);
+
+  await renderLibrary();
+}
+
+async function removeScript(id) {
+  const script = await getScript(id);
+  if (!script) return;
+
+  const confirmed = confirm(
+    `Möchtest du "${script.name}" und die dazugehörige AI Summary wirklich löschen?`
+  );
+
+  if (!confirmed) return;
+
+  await deleteRecord("scripts", id);
+  await renderLibrary();
+}
+
+async function getScript(id) {
+  const scripts = await getAll("scripts");
+  return scripts.find(script => script.id === id);
 }
