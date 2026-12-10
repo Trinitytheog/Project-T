@@ -1,44 +1,51 @@
 
-import { initDatabase } from "./modules/database.js";
-import { initSubjects } from "./modules/subjects.js";
-import { initLibrary } from "./modules/library.js";
-import { initFlashcards } from "./modules/flashcards.js";
-import { initJourney } from "./modules/journey.js";
-import { initTutor } from "./modules/tutor.js";
-import { initPractice } from "./modules/practice.js";
-import { initExams } from "./modules/exams.js";
-import { initProgress } from "./modules/progress.js";
-import { initStudyPlan } from "./modules/studyPlan.js";
-
 async function startProjectT() {
+  const workspace = document.getElementById("workspace");
+
   try {
-    await initDatabase();
+    const database = await import("./modules/database.js");
+    await database.initDatabase();
 
-    await initSubjects();
+    const subjects = await import("./modules/subjects.js");
+    await subjects.initSubjects();
 
-    initLibrary();
-    initFlashcards();
-    initJourney();
-    initTutor();
-    initPractice();
-    initExams();
-    initProgress();
-    initStudyPlan();
+    const modules = [
+      ["library", "./modules/library.js", "initLibrary"],
+      ["flashcards", "./modules/flashcards.js", "initFlashcards"],
+      ["journey", "./modules/journey.js", "initJourney"],
+      ["tutor", "./modules/tutor.js", "initTutor"],
+      ["practice", "./modules/practice.js", "initPractice"],
+      ["exams", "./modules/exams.js", "initExams"],
+      ["progress", "./modules/progress.js", "initProgress"],
+      ["study planner", "./modules/studyPlan.js", "initStudyPlan"]
+    ];
+
+    for (const [name, path, initFunction] of modules) {
+      try {
+        const module = await import(path);
+        module[initFunction]();
+      } catch (error) {
+        throw new Error(
+          "Fehler im Modul " + name + ": " + error.message
+        );
+      }
+    }
 
     console.log("Project T. is ready.");
+
   } catch (error) {
-    console.error("Project T. could not start:", error);
-    alert("Project T. konnte nicht vollständig gestartet werden. Bitte überprüfe die Konsole.");
+    console.error(error);
+
+    workspace.innerHTML = `
+      <div class="panel">
+        <h2>Something went wrong</h2>
+        <p>Project T. konnte nicht vollständig geladen werden.</p>
+        <p>${String(error.message)}</p>
+      </div>
+    `;
+
+    document.getElementById("dashboard").hidden = false;
   }
 }
 
-document.addEventListener("DOMContentLoaded", () => {
-  startProjectT();
-
-  const enterButton = document.getElementById("enter-lab");
-
-  enterButton?.addEventListener("click", () => {
-    document.getElementById("intro-screen").hidden = true;
-    document.getElementById("dashboard").hidden = false;
-  });
-});
+document.addEventListener("DOMContentLoaded", startProjectT);
