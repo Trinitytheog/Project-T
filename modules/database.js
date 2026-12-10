@@ -1,6 +1,6 @@
 
 const DB_NAME = "ProjectTDatabase";
-const DB_VERSION = 4;
+const DB_VERSION = 5;
 
 let database;
 
@@ -55,6 +55,16 @@ export function initDatabase() {
       createStore("progress", { keyPath: "id" }, [
         ["subjectId", "subjectId"]
       ]);
+
+      createStore("studyPlans", { keyPath: "id" }, [
+  ["subjectId", "subjectId"]
+]);
+
+createStore("studyTasks", { keyPath: "id" }, [
+  ["planId", "planId"],
+  ["date", "date"],
+  ["subjectId", "subjectId"]
+]);
     };
 
     request.onsuccess = () => {
