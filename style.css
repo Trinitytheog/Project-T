@@ -172,3 +172,33 @@
   }
 }
 
+.error-archive-preview {
+  border: 1px solid rgba(105, 220, 170, 0.25);
+  background: linear-gradient(
+    145deg,
+    rgba(31, 83, 64, 0.35),
+    rgba(7, 24, 19, 0.85)
+  );
+}
+
+.error-options {
+  margin: 15px 0;
+  line-height: 1.7;
+}
+
+.error-correct {
+  color: #8de2b5;
+  font-weight: 600;
+  padding: 8px;
+  border-radius: 8px;
+  background: rgba(91, 190, 145, 0.1);
+}
+
+.practice-task .practice-solution {
+  margin: 15px 0;
+}
+
+.practice-task .primary-button {
+  margin-top: 12px;
+}
+
