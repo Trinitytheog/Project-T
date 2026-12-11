@@ -1,4 +1,564 @@
 
+/* =====================================================
+   PROJECT T. — THE LIVING LAB
+   Organic Sci-Fi / Botanical Research Environment
+===================================================== */
+
+:root {
+  --bg: #06120e;
+  --bg-soft: #0a1c15;
+  --panel: rgba(15, 39, 29, 0.88);
+  --panel-light: rgba(23, 55, 41, 0.75);
+  --green: #72d9a2;
+  --green-light: #b7f4d0;
+  --cyan: #79dfd1;
+  --text: #e4f4e9;
+  --muted: #91ad9c;
+  --border: rgba(125, 218, 166, 0.19);
+  --danger: #ed9999;
+  --shadow: 0 15px 50px rgba(0, 0, 0, 0.35);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-height: 100%;
+  scroll-behavior: smooth;
+}
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  color: var(--text);
+  background:
+    radial-gradient(ellipse at 15% 10%, rgba(35, 100, 67, 0.22), transparent 40%),
+    radial-gradient(ellipse at 85% 75%, rgba(27, 105, 91, 0.13), transparent 38%),
+    linear-gradient(145deg, #06120e, #091a13 55%, #04100c);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.25;
+  background-image:
+    radial-gradient(circle, rgba(125, 231, 173, 0.35) 1px, transparent 1.5px);
+  background-size: 55px 55px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+  transition: background 0.2s ease, border 0.2s ease,
+    transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 3px;
+}
+
+a {
+  color: var(--green-light);
+}
+
+#app {
+  min-height: 100vh;
+}
+
+/* =====================================================
+   INTRO SCREEN
+===================================================== */
+
+#intro-screen {
+  min-height: 100vh;
+  padding: 30px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at center, rgba(36, 112, 73, 0.24), transparent 55%);
+}
+
+#intro-screen::before,
+#intro-screen::after {
+  content: "";
+  position: absolute;
+  width: 380px;
+  height: 380px;
+  border: 1px solid rgba(112, 224, 163, 0.12);
+  border-radius: 50%;
+  pointer-events: none;
+  animation: introOrbit 18s linear infinite;
+}
+
+#intro-screen::after {
+  width: 520px;
+  height: 520px;
+  animation-direction: reverse;
+  border-color: rgba(112, 224, 163, 0.07);
+}
+
+#intro-screen h1 {
+  position: relative;
+  z-index: 1;
+  font-size: clamp(3rem, 9vw, 6rem);
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  margin: 0 0 15px;
+  color: #d7f8e3;
+  text-shadow: 0 0 35px rgba(102, 222, 155, 0.32);
+}
+
+#intro-screen p {
+  position: relative;
+  z-index: 1;
+  max-width: 430px;
+  color: #a7c8b3;
+  font-size: 1.05rem;
+  line-height: 1.8;
+  margin: 0 0 35px;
+}
+
+#enter-lab {
+  position: relative;
+  z-index: 1;
+  padding: 14px 32px;
+  border-radius: 30px;
+  border: 1px solid rgba(126, 230, 171, 0.55);
+  color: #e5fff0;
+  background: linear-gradient(135deg, #205d40, #123c2a);
+  box-shadow: 0 0 30px rgba(91, 216, 145, 0.16);
+  letter-spacing: 0.06em;
+}
+
+#enter-lab:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 0 38px rgba(91, 216, 145, 0.3);
+}
+
+@keyframes introOrbit {
+  from { transform: rotate(0deg) scale(1); }
+  to { transform: rotate(360deg) scale(1.05); }
+}
+
+/* =====================================================
+   DASHBOARD
+===================================================== */
+
+#dashboard {
+  width: min(1120px, 100%);
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 35px 24px 80px;
+  animation: pageAppear 0.6s ease both;
+}
+
+#dashboard > header {
+  padding: 20px 0 35px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 35px;
+}
+
+#dashboard > header h1 {
+  margin: 0;
+  font-size: clamp(2rem, 5vw, 3rem);
+  letter-spacing: 0.08em;
+  font-weight: 500;
+  color: var(--green-light);
+  text-shadow: 0 0 25px rgba(94, 218, 146, 0.2);
+}
+
+#dashboard > header p {
+  margin: 2px 0;
+  color: var(--muted);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+}
+
+#subjects-section {
+  margin-bottom: 35px;
+}
+
+#subjects-section > h2 {
+  color: #c4e7d0;
+  font-size: 1rem;
+  font-weight: 500;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  margin-bottom: 20px;
+}
+
+#subjects-container {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 16px;
+}
+
+.subject-card {
+  position: relative;
+  min-height: 145px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: linear-gradient(145deg, rgba(23, 59, 42, 0.85), rgba(8, 26, 18, 0.95));
+  box-shadow: var(--shadow);
+  transition: 0.25s ease;
+}
+
+.subject-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(119, 231, 170, 0.48);
+  box-shadow: 0 12px 35px rgba(48, 174, 107, 0.13);
+}
+
+.subject-card h3,
+.subject-card h2 {
+  margin: 0;
+  color: var(--green-light);
+}
+
+.subject-card p {
+  color: var(--muted);
+  margin: 0;
+}
+
+.subject-card button {
+  margin-top: 5px;
+}
+
+.subject-icon {
+  font-size: 2rem;
+}
+
+/* =====================================================
+   GENERAL PANELS AND TYPOGRAPHY
+===================================================== */
+
+.panel,
+.journey-panel {
+  background: linear-gradient(145deg, rgba(17, 44, 32, 0.93), rgba(7, 23, 16, 0.96));
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 24px;
+  margin: 18px 0;
+  box-shadow: var(--shadow);
+}
+
+.panel h2,
+.panel h3 {
+  color: #d2f3df;
+}
+
+h1, h2, h3, h4 {
+  line-height: 1.3;
+}
+
+p {
+  overflow-wrap: anywhere;
+}
+
+.eyebrow {
+  color: var(--green);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.caption {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+/* =====================================================
+   BUTTONS
+===================================================== */
+
+.primary-button,
+.secondary-button,
+button[data-action],
+button[data-subject-action] {
+  border-radius: 12px;
+  padding: 11px 17px;
+  margin: 5px 5px 5px 0;
+}
+
+.primary-button {
+  background: linear-gradient(135deg, #28764e, #145335);
+  border: 1px solid rgba(129, 238, 177, 0.38);
+  color: #e6fff0;
+  box-shadow: 0 5px 22px rgba(48, 163, 101, 0.12);
+}
+
+.primary-button:hover {
+  background: linear-gradient(135deg, #348b5e, #1b6542);
+  transform: translateY(-2px);
+  box-shadow: 0 7px 25px rgba(48, 163, 101, 0.22);
+}
+
+.secondary-button,
+button:not(.primary-button):not(#enter-lab) {
+  color: #c8ead6;
+  background: rgba(69, 139, 99, 0.12);
+  border: 1px solid rgba(119, 211, 157, 0.25);
+  border-radius: 11px;
+  padding: 10px 14px;
+}
+
+.secondary-button:hover,
+button:not(.primary-button):not(#enter-lab):hover {
+  background: rgba(83, 171, 119, 0.2);
+  border-color: rgba(119, 231, 170, 0.48);
+}
+
+/* =====================================================
+   INPUTS AND FORMS
+===================================================== */
+
+input,
+textarea,
+select {
+  width: 100%;
+  max-width: 100%;
+  padding: 12px 14px;
+  margin: 7px 0 15px;
+  color: var(--text);
+  background: rgba(3, 17, 11, 0.8);
+  border: 1px solid rgba(120, 190, 155, 0.25);
+  border-radius: 11px;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #718e7d;
+}
+
+select option {
+  background: #10251a;
+  color: var(--text);
+}
+
+textarea {
+  min-height: 90px;
+  resize: vertical;
+}
+
+label {
+  display: block;
+  color: #b9d9c6;
+  font-size: 0.9rem;
+  margin-top: 10px;
+}
+
+form {
+  display: grid;
+  gap: 7px;
+}
+
+/* =====================================================
+   LEARNING JOURNEY
+===================================================== */
+
+.journey-panel {
+  overflow: hidden;
+}
+
+.journey-intro {
+  text-align: center;
+  padding: 25px 10px;
+}
+
+.journey-intro h2 {
+  color: var(--green-light);
+  font-size: clamp(1.7rem, 5vw, 2.5rem);
+}
+
+.journey-intro p {
+  color: var(--muted);
+}
+
+.journey-orb {
+  width: 75px;
+  height: 75px;
+  margin: 0 auto 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #c6ffe0;
+  font-size: 2rem;
+  background: radial-gradient(circle, #347e59, #0b2418 70%);
+  border: 1px solid rgba(139, 240, 180, 0.45);
+  box-shadow: 0 0 35px rgba(87, 220, 145, 0.2);
+  animation: journeyFloat 4s ease-in-out infinite;
+}
+
+.journey-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+  gap: 12px;
+  margin: 20px 0;
+}
+
+.journey-stats > div {
+  padding: 16px 8px;
+  text-align: center;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: rgba(47, 105, 72, 0.12);
+}
+
+.journey-stats strong {
+  display: block;
+  font-size: 1.6rem;
+  color: var(--green-light);
+}
+
+.journey-stats span {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.progress-track {
+  height: 9px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: rgba(120, 180, 145, 0.13);
+  margin: 15px 0 25px;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #43b978, #8de7bb, #7adbd0);
+  box-shadow: 0 0 15px rgba(98, 225, 160, 0.3);
+  transition: width 0.5s ease;
+}
+
+.journey-map {
+  position: relative;
+  padding: 25px 10px;
+}
+
+.journey-lesson {
+  position: relative;
+  margin: 20px auto;
+  padding: 18px;
+  max-width: 600px;
+  border: 1px solid var(--border);
+  border-radius: 17px;
+  background: rgba(22, 57, 39, 0.7);
+}
+
+.journey-node {
+  width: 45px;
+  height: 45px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #d9ffea;
+  background: #174b31;
+  border: 1px solid rgba(125, 225, 163, 0.45);
+}
+
+.journey-current {
+  box-shadow: 0 0 25px rgba(92, 228, 149, 0.35);
+  border-color: var(--green);
+}
+
+.journey-option {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin: 10px 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(63, 130, 89, 0.12);
+  color: var(--text);
+}
+
+.journey-option:hover {
+  border-color: var(--green);
+  background: rgba(63, 130, 89, 0.22);
+}
+
+.journey-feedback {
+  padding: 15px;
+  margin: 18px 0;
+  border-radius: 12px;
+  background: rgba(54, 135, 87, 0.15);
+  border: 1px solid var(--border);
+  color: var(--green-light);
+}
+
+@keyframes journeyFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+
+/* =====================================================
+   LIBRARY
+===================================================== */
+
+.library-item,
+.script-item,
+.file-item {
+  padding: 16px;
+  margin: 12px 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: rgba(20, 52, 36, 0.55);
+}
+
+.library-item h3,
+.script-item h3 {
+  color: var(--green-light);
+}
+
+.library-item button,
+.script-item button {
+  margin: 5px;
+}
+
+/* =====================================================
+   FLASHCARDS
+===================================================== */
+
 .flashcard-list-item {
   display: flex;
   justify-content: space-between;
@@ -9,7 +569,7 @@
 }
 
 .flashcard-list-item p {
-  color: #9eb9aa;
+  color: var(--muted);
   font-size: 0.85rem;
   margin: 6px 0 0;
 }
@@ -28,7 +588,6 @@
   color: #c5f5dc;
   border-radius: 10px;
   padding: 9px 12px;
-  cursor: pointer;
 }
 
 .flashcard-study-card {
@@ -42,11 +601,7 @@
   text-align: center;
   border: 1px solid rgba(105, 220, 170, 0.3);
   border-radius: 20px;
-  background: linear-gradient(
-    145deg,
-    rgba(31, 83, 64, 0.55),
-    rgba(7, 24, 19, 0.95)
-  );
+  background: linear-gradient(145deg, rgba(31, 83, 64, 0.55), rgba(7, 24, 19, 0.95));
   box-shadow: 0 0 30px rgba(49, 190, 130, 0.08);
 }
 
@@ -73,21 +628,67 @@
 
 #flashcard-form textarea {
   width: 100%;
-  box-sizing: border-box;
-  background: rgba(4, 18, 14, 0.8);
-  color: #e4f5eb;
-  border: 1px solid rgba(120, 190, 155, 0.25);
-  border-radius: 12px;
-  padding: 13px;
-  font: inherit;
 }
 
-@media (max-width: 600px) {
-  .flashcard-list-item {
-    align-items: flex-start;
-    flex-direction: column;
-  }
+/* =====================================================
+   PRACTICE LAB
+===================================================== */
+
+.practice-generator {
+  border: 1px solid rgba(105, 220, 170, 0.2);
+  background: linear-gradient(145deg, rgba(25, 70, 47, 0.4), rgba(7, 24, 19, 0.9));
 }
+
+.practice-task {
+  padding: 20px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.practice-task h3 {
+  color: #d4f1df;
+}
+
+.practice-task-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+}
+
+.practice-task-type,
+.practice-difficulty {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.practice-task-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 15px;
+}
+
+.practice-solution {
+  padding: 16px;
+  margin: 15px 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(40, 100, 66, 0.15);
+}
+
+.practice-solution strong {
+  color: var(--green-light);
+}
+
+.practice-feedback,
+.practice-completed {
+  color: var(--green-light);
+}
+
+/* =====================================================
+   EXAMS
+===================================================== */
 
 .exam-list-item,
 .exam-result-item {
@@ -96,12 +697,12 @@
   align-items: center;
   gap: 12px;
   padding: 14px 0;
-  border-bottom: 1px solid rgba(150, 220, 190, 0.14);
+  border-bottom: 1px solid var(--border);
 }
 
 .exam-list-item p,
 .exam-result-item p {
-  color: #9eb9aa;
+  color: var(--muted);
   font-size: 0.85rem;
   margin: 6px 0;
 }
@@ -112,20 +713,11 @@
   gap: 8px;
 }
 
-.exam-buttons button,
-.exam-review-question button {
-  background: rgba(91, 190, 145, 0.12);
-  border: 1px solid rgba(91, 190, 145, 0.3);
-  color: #c5f5dc;
-  border-radius: 10px;
-  padding: 9px 12px;
-}
-
 .exam-timer {
   font-size: 2rem;
   font-weight: 700;
   text-align: center;
-  color: #8de2b5;
+  color: var(--green-light);
   margin: 24px 0;
   letter-spacing: 3px;
 }
@@ -133,7 +725,7 @@
 .exam-question,
 .exam-review-question {
   padding: 20px 0;
-  border-bottom: 1px solid rgba(150, 220, 190, 0.15);
+  border-bottom: 1px solid var(--border);
 }
 
 .exam-option {
@@ -149,6 +741,7 @@
 }
 
 .exam-option input {
+  width: auto;
   margin-top: 5px;
   accent-color: #69d6a0;
 }
@@ -156,7 +749,7 @@
 .exam-score {
   font-size: 3rem;
   font-weight: 700;
-  color: #8de2b5;
+  color: var(--green-light);
   margin: 20px 0;
 }
 
@@ -164,26 +757,25 @@
   line-height: 1.6;
 }
 
-@media (max-width: 600px) {
-  .exam-list-item,
-  .exam-result-item {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-}
+/* =====================================================
+   ERROR ARCHIVE AND ERROR TRAINING
+===================================================== */
 
 .error-archive-preview {
   border: 1px solid rgba(105, 220, 170, 0.25);
-  background: linear-gradient(
-    145deg,
-    rgba(31, 83, 64, 0.35),
-    rgba(7, 24, 19, 0.85)
-  );
+  background: linear-gradient(145deg, rgba(31, 83, 64, 0.35), rgba(7, 24, 19, 0.85));
 }
 
 .error-options {
+  display: grid;
+  gap: 10px;
   margin: 15px 0;
   line-height: 1.7;
+}
+
+.error-options button {
+  width: 100%;
+  text-align: left;
 }
 
 .error-correct {
@@ -202,3 +794,170 @@
   margin-top: 12px;
 }
 
+/* =====================================================
+   PROGRESS AND STUDY PLANNER
+===================================================== */
+
+.progress-card,
+.achievement-card,
+.study-plan-card {
+  padding: 18px;
+  margin: 12px 0;
+  border-radius: 15px;
+  border: 1px solid var(--border);
+  background: rgba(24, 61, 42, 0.55);
+}
+
+.achievement-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.achievement-card strong {
+  color: var(--green-light);
+}
+
+.study-task,
+.study-plan-task {
+  padding: 13px;
+  margin: 10px 0;
+  border-radius: 12px;
+  background: rgba(50, 106, 73, 0.14);
+  border: 1px solid var(--border);
+}
+
+/* =====================================================
+   TABLES AND CONTENT
+===================================================== */
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 18px 0;
+  overflow: hidden;
+}
+
+th,
+td {
+  padding: 11px;
+  border: 1px solid var(--border);
+  text-align: left;
+}
+
+th {
+  color: var(--green-light);
+  background: rgba(44, 103, 68, 0.25);
+}
+
+blockquote {
+  margin: 15px 0;
+  padding: 12px 18px;
+  border-left: 3px solid var(--green);
+  background: rgba(47, 112, 73, 0.12);
+  color: #c3dfcd;
+}
+
+hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 25px 0;
+}
+
+/* =====================================================
+   SCROLLBAR
+===================================================== */
+
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #06120e;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #285d40;
+  border-radius: 20px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #43885e;
+}
+
+/* =====================================================
+   ANIMATIONS
+===================================================== */
+
+@keyframes pageAppear {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* =====================================================
+   RESPONSIVE / IPAD / MOBILE
+===================================================== */
+
+@media (max-width: 700px) {
+  #dashboard {
+    padding: 22px 15px 60px;
+  }
+
+  #subjects-container {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 11px;
+  }
+
+  .subject-card {
+    min-height: 125px;
+    padding: 15px;
+  }
+
+  .panel,
+  .journey-panel {
+    padding: 17px;
+    border-radius: 16px;
+  }
+
+  .flashcard-list-item,
+  .exam-list-item,
+  .exam-result-item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .journey-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .journey-stats > div {
+    padding: 12px 5px;
+  }
+
+  .journey-stats strong {
+    font-size: 1.3rem;
+  }
+}
+
+@media (max-width: 380px) {
+  #subjects-container {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
