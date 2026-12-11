@@ -17,7 +17,8 @@ async function startProjectT() {
       ["practice", "./modules/practice.js", "initPractice"],
       ["exams", "./modules/exams.js", "initExams"],
       ["progress", "./modules/progress.js", "initProgress"],
-      ["study planner", "./modules/studyPlan.js", "initStudyPlan"]
+      ["study planner", "./modules/studyPlan.js", "initStudyPlan"],
+      ["backup", "./modules/backup.js", "initBackup"]
     ];
 
     for (const [name, path, initFunction] of modules) {
