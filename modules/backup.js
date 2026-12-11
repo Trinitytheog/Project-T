@@ -34,7 +34,8 @@ export function initBackup() {
     try {
       await importBackup(file);
     } catch (error) {
-      alert("Backup konnte nicht importiert werden: " + error.message);
+      console.error(error);
+      alert("Import fehlgeschlagen: " + error.message);
     }
 
     fileInput.value = "";
@@ -74,7 +75,11 @@ async function prepareRecord(record) {
 async function restoreRecord(record) {
   const copy = { ...record };
 
-  if (copy.file?.__projectTFile) {
+  if (copy.file?.__projectTFile === true) {
+    if (typeof copy.file.data !== "string") {
+      throw new Error("PDF-Daten im Backup sind beschädigt.");
+    }
+
     const binary = atob(copy.file.data);
     const bytes = new Uint8Array(binary.length);
 
@@ -84,10 +89,10 @@ async function restoreRecord(record) {
 
     copy.file = new File(
       [bytes],
-      copy.file.name,
+      copy.file.name || "document.pdf",
       {
-        type: copy.file.type,
-        lastModified: copy.file.lastModified
+        type: copy.file.type || "application/pdf",
+        lastModified: copy.file.lastModified || Date.now()
       }
     );
   }
@@ -135,9 +140,10 @@ async function exportBackup() {
     link.click();
     link.remove();
 
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
 
     alert("Dein Project-T-Backup wurde erstellt!");
+
   } catch (error) {
     console.error(error);
     alert("Backup fehlgeschlagen: " + error.message);
@@ -153,21 +159,32 @@ async function importBackup(file) {
 
   if (
     backup.app !== "Project T." ||
+    backup.version !== 1 ||
     !backup.stores ||
     typeof backup.stores !== "object"
   ) {
-    throw new Error("Diese Datei ist kein gültiges Project-T-Backup.");
+    throw new Error("Ungültiges Project-T-Backup.");
   }
 
   for (const storeName of STORE_NAMES) {
     if (!Array.isArray(backup.stores[storeName])) {
       throw new Error("Backup unvollständig: " + storeName);
     }
+
+    for (const record of backup.stores[storeName]) {
+      if (
+        !record ||
+        typeof record !== "object" ||
+        typeof record.id !== "string"
+      ) {
+        throw new Error("Ungültiger Datensatz in: " + storeName);
+      }
+    }
   }
 
   const confirmed = confirm(
-    "Achtung: Beim Wiederherstellen werden deine aktuell gespeicherten " +
-    "Project-T-Daten vollständig durch das Backup ersetzt. " +
+    "Achtung: Deine aktuell gespeicherten Project-T-Daten " +
+    "werden vollständig durch das Backup ersetzt. " +
     "Möchtest du fortfahren?"
   );
 
@@ -189,7 +206,7 @@ async function importBackup(file) {
 
   alert(
     "Dein Backup wurde wiederhergestellt. " +
-    "Bitte lade Project T. neu."
+    "Project T. wird jetzt neu geladen."
   );
 
   location.reload();
