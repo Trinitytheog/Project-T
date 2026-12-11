@@ -1,5 +1,10 @@
 
-import { getAll, putRecord, makeId } from "./database.js";
+import {
+  getAll,
+  putRecord,
+  deleteRecord,
+  makeId
+} from "./database.js";
 
 const AI_URL = "https://project-t-ai.trinitysturm26.workers.dev/";
 
@@ -26,7 +31,8 @@ export function initExams() {
 
     if (action === "back") {
       stopTimer();
-      workspace.innerHTML = "";
+      activeExam = null;
+      await openExams();
     }
 
     if (action === "generate") {
@@ -48,14 +54,23 @@ export function initExams() {
       if (element) element.hidden = !element.hidden;
     }
 
+    if (action === "errors") {
+      stopTimer();
+      activeExam = null;
+      await openErrorArchive();
+    }
+
+    if (action === "master") {
+      await markErrorMastered(button.dataset.id);
+    }
+
+    if (action === "unmaster") {
+      await markErrorUnmastered(button.dataset.id);
+    }
+
     if (action === "delete") {
       if (confirm("Diese Prüfung wirklich löschen?")) {
-        const records = await getAll("attempts");
-        const record = records.find(item => item.id === button.dataset.id);
-        if (record) {
-          const { deleteRecord } = await import("./database.js");
-          await deleteRecord("attempts", record.id);
-        }
+        await deleteRecord("attempts", button.dataset.id);
         await openExams();
       }
     }
@@ -116,12 +131,19 @@ async function openExams() {
     item.type === "exam-result"
   );
 
+  const errors = records.filter(item =>
+    item.subjectId === activeSubjectId &&
+    item.type === "exam-error" &&
+    !item.mastered
+  );
+
   const average = results.length
     ? Math.round(results.reduce((sum, item) => sum + item.percentage, 0) / results.length)
     : 0;
 
   workspace.innerHTML = `
     <section class="panel journey-panel">
+
       <button class="secondary-button" data-exam-action="back">
         ← Zurück
       </button>
@@ -172,6 +194,15 @@ async function openExams() {
           ✦ Prüfung generieren
         </button>
         <p id="exam-status" aria-live="polite"></p>
+      </div>
+
+      <div class="panel error-archive-preview">
+        <p class="eyebrow">YOUR KNOWLEDGE ARCHIVE</p>
+        <h3>Dein Fehlerarchiv</h3>
+        <p>${errors.length} offene Fehler warten auf Wiederholung.</p>
+        <button class="primary-button" data-exam-action="errors">
+          Fehlerarchiv öffnen →
+        </button>
       </div>
 
       <div class="panel">
@@ -296,6 +327,10 @@ ${source}
     const start = cleaned.indexOf("{");
     const end = cleaned.lastIndexOf("}");
 
+    if (start === -1 || end === -1) {
+      throw new Error("Die KI-Antwort enthält kein gültiges JSON.");
+    }
+
     const data = JSON.parse(cleaned.slice(start, end + 1));
 
     if (!Array.isArray(data.questions) || !data.questions.length) {
@@ -346,7 +381,6 @@ async function startExam(id) {
   remainingSeconds = exam.duration * 60;
 
   renderExam();
-
   stopTimer();
 
   timerInterval = setInterval(() => {
@@ -437,6 +471,36 @@ async function finishExam() {
 
   await putRecord("attempts", result);
 
+  // Fehler aus dieser Prüfung ins Fehlerarchiv übernehmen.
+  const allRecords = await getAll("attempts");
+
+  for (let index = 0; index < questions.length; index++) {
+    if (selectedAnswers[index] === questions[index].correctIndex) {
+      continue;
+    }
+
+    const question = questions[index];
+
+    const previousError = allRecords.find(item =>
+      item.type === "exam-error" &&
+      item.subjectId === activeSubjectId &&
+      item.question === question.question
+    );
+
+    await putRecord("attempts", {
+      id: previousError?.id || makeId(),
+      subjectId: activeSubjectId,
+      type: "exam-error",
+      question: question.question,
+      options: question.options,
+      correctIndex: question.correctIndex,
+      explanation: question.explanation,
+      mistakes: (previousError?.mistakes || 0) + 1,
+      mastered: false,
+      updatedAt: new Date().toISOString()
+    });
+  }
+
   const workspace = document.getElementById("workspace");
 
   workspace.innerHTML = `
@@ -480,11 +544,141 @@ async function finishExam() {
         }).join("")}
       </div>
 
-      <button class="primary-button" data-exam-action="back">
+      <button class="primary-button" data-exam-action="errors">
+        Fehler im Archiv ansehen →
+      </button>
+
+      <button class="secondary-button" data-exam-action="back">
         Zurück zum Exam Lab
       </button>
     </section>
   `;
 
   activeExam = null;
+}
+
+async function openErrorArchive() {
+  const workspace = document.getElementById("workspace");
+  const records = await getAll("attempts");
+
+  const errors = records.filter(item =>
+    item.subjectId === activeSubjectId &&
+    item.type === "exam-error"
+  );
+
+  const openErrors = errors.filter(item => !item.mastered);
+  const masteredErrors = errors.filter(item => item.mastered);
+
+  workspace.innerHTML = `
+    <section class="panel journey-panel">
+
+      <button class="secondary-button" data-exam-action="back">
+        ← Zurück zum Exam Lab
+      </button>
+
+      <div class="journey-intro">
+        <div class="journey-orb">↻</div>
+        <p class="eyebrow">PROJECT T. / ERROR ARCHIVE</p>
+        <h2>Dein Fehlerarchiv</h2>
+        <p>Jeder Fehler ist eine Chance, etwas wirklich zu verstehen.</p>
+      </div>
+
+      <div class="journey-stats">
+        <div>
+          <strong>${openErrors.length}</strong>
+          <span>Offene Fehler</span>
+        </div>
+        <div>
+          <strong>${masteredErrors.length}</strong>
+          <span>Verstanden</span>
+        </div>
+        <div>
+          <strong>${errors.length}</strong>
+          <span>Gesamt</span>
+        </div>
+      </div>
+
+      <h3>Noch zu wiederholen</h3>
+
+      ${openErrors.length ? openErrors.map(error => `
+        <article class="practice-task">
+          <span class="eyebrow">BEREITS ${error.mistakes}× FALSCH</span>
+          <h3>${escapeHTML(error.question)}</h3>
+
+          <div class="error-options">
+            ${error.options.map((option, index) => `
+              <p class="${index === error.correctIndex ? "error-correct" : ""}">
+                ${String.fromCharCode(65 + index)}.
+                ${escapeHTML(option)}
+                ${index === error.correctIndex ? " ✓" : ""}
+              </p>
+            `).join("")}
+          </div>
+
+          <div class="practice-solution">
+            <strong>Richtige Antwort</strong>
+            <p>${escapeHTML(error.options[error.correctIndex])}</p>
+            <strong>Erklärung</strong>
+            <p>${escapeHTML(error.explanation)}</p>
+          </div>
+
+          <button class="primary-button"
+            data-exam-action="master"
+            data-id="${escapeHTML(error.id)}">
+            ✓ Als verstanden markieren
+          </button>
+        </article>
+      `).join("") : `
+        <div class="panel">
+          <p>Keine offenen Fehler! Sehr gut. ✦</p>
+        </div>
+      `}
+
+      <h3>Bereits verstanden</h3>
+
+      ${masteredErrors.length ? masteredErrors.map(error => `
+        <article class="practice-task">
+          <p>✓ ${escapeHTML(error.question)}</p>
+          <button class="secondary-button"
+            data-exam-action="unmaster"
+            data-id="${escapeHTML(error.id)}">
+            Erneut wiederholen
+          </button>
+        </article>
+      `).join("") : `
+        <p>Hier erscheinen Fragen, die du als verstanden markiert hast.</p>
+      `}
+
+    </section>
+  `;
+}
+
+async function markErrorMastered(id) {
+  const records = await getAll("attempts");
+  const error = records.find(item => item.id === id);
+
+  if (!error) return;
+
+  await putRecord("attempts", {
+    ...error,
+    mastered: true,
+    masteredAt: new Date().toISOString()
+  });
+
+  await openErrorArchive();
+}
+
+async function markErrorUnmastered(id) {
+  const records = await getAll("attempts");
+  const error = records.find(item => item.id === id);
+
+  if (!error) return;
+
+  await putRecord("attempts", {
+    ...error,
+    mastered: false,
+    masteredAt: null
+  });
+
+  await openErrorArchive();
 }
