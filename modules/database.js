@@ -155,3 +155,47 @@ export function makeId() {
     Math.random().toString(36).slice(2, 9)
   );
 }
+
+export function replaceAllData(data) {
+  return new Promise((resolve, reject) => {
+    if (!database) {
+      reject(new Error("Datenbank ist nicht geöffnet."));
+      return;
+    }
+
+    const storeNames = [
+      "subjects",
+      "scripts",
+      "cards",
+      "courses",
+      "lessons",
+      "checkpoints",
+      "attempts",
+      "progress",
+      "studyPlans",
+      "studyTasks"
+    ];
+
+    const transaction = database.transaction(
+      storeNames,
+      "readwrite"
+    );
+
+    for (const storeName of storeNames) {
+      const store = transaction.objectStore(storeName);
+      store.clear();
+
+      for (const record of data[storeName]) {
+        store.put(record);
+      }
+    }
+
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => {
+      reject(transaction.error || new Error("Import fehlgeschlagen."));
+    };
+    transaction.onabort = () => {
+      reject(transaction.error || new Error("Import abgebrochen."));
+    };
+  });
+}
