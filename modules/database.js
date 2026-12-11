@@ -24,62 +24,47 @@ export function initDatabase() {
       }
 
       createStore("subjects", { keyPath: "id" });
-
       createStore("scripts", { keyPath: "id" }, [
         ["subjectId", "subjectId"]
       ]);
-
       createStore("cards", { keyPath: "id" }, [
         ["subjectId", "subjectId"],
         ["dueDate", "dueDate"]
       ]);
-
       createStore("courses", { keyPath: "id" }, [
         ["subjectId", "subjectId"]
       ]);
-
       createStore("lessons", { keyPath: "id" }, [
         ["courseId", "courseId"]
       ]);
-
       createStore("checkpoints", { keyPath: "id" }, [
         ["courseId", "courseId"],
         ["lessonId", "lessonId"]
       ]);
-
       createStore("attempts", { keyPath: "id" }, [
         ["checkpointId", "checkpointId"],
         ["courseId", "courseId"]
       ]);
-
       createStore("progress", { keyPath: "id" }, [
         ["subjectId", "subjectId"]
       ]);
-
       createStore("studyPlans", { keyPath: "id" }, [
-  ["subjectId", "subjectId"]
-]);
-
-createStore("studyTasks", { keyPath: "id" }, [
-  ["planId", "planId"],
-  ["date", "date"],
-  ["subjectId", "subjectId"]
-]);
+        ["subjectId", "subjectId"]
+      ]);
+      createStore("studyTasks", { keyPath: "id" }, [
+        ["planId", "planId"],
+        ["date", "date"],
+        ["subjectId", "subjectId"]
+      ]);
     };
 
     request.onsuccess = () => {
       database = request.result;
-
-      database.onversionchange = () => {
-        database.close();
-      };
-
+      database.onversionchange = () => database.close();
       resolve(database);
     };
 
-    request.onerror = () => {
-      reject(request.error);
-    };
+    request.onerror = () => reject(request.error);
 
     request.onblocked = () => {
       console.warn(
@@ -100,7 +85,6 @@ function getStore(storeName, mode = "readonly") {
 export function getAll(storeName) {
   return new Promise((resolve, reject) => {
     const request = getStore(storeName).getAll();
-
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
@@ -109,7 +93,6 @@ export function getAll(storeName) {
 export function getRecord(storeName, id) {
   return new Promise((resolve, reject) => {
     const request = getStore(storeName).get(id);
-
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
@@ -118,7 +101,6 @@ export function getRecord(storeName, id) {
 export function putRecord(storeName, record) {
   return new Promise((resolve, reject) => {
     const request = getStore(storeName, "readwrite").put(record);
-
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
@@ -127,7 +109,6 @@ export function putRecord(storeName, record) {
 export function deleteRecord(storeName, id) {
   return new Promise((resolve, reject) => {
     const request = getStore(storeName, "readwrite").delete(id);
-
     request.onsuccess = () => resolve();
     request.onerror = () => reject(request.error);
   });
@@ -143,7 +124,6 @@ export function getByIndex(storeName, indexName, value) {
     }
 
     const request = store.index(indexName).getAll(value);
-
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
@@ -191,11 +171,19 @@ export function replaceAllData(data) {
     }
 
     transaction.oncomplete = () => resolve();
+
     transaction.onerror = () => {
-      reject(transaction.error || new Error("Import fehlgeschlagen."));
+      reject(
+        transaction.error ||
+        new Error("Import fehlgeschlagen.")
+      );
     };
+
     transaction.onabort = () => {
-      reject(transaction.error || new Error("Import abgebrochen."));
+      reject(
+        transaction.error ||
+        new Error("Import abgebrochen.")
+      );
     };
   });
 }
