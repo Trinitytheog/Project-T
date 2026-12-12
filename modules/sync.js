@@ -4,13 +4,14 @@ import { supabase } from "./supabase.js";
 import {
   getRecord,
   getPendingSyncChanges,
-  clearSyncChange
+  clearSyncChange,
+  queueExistingRecordsForSync
 } from "./database.js";
 
 let syncing = false;
 
 export async function syncPendingChanges() {
-  if (syncing) return;
+  if (syncing) return { uploaded: 0, skipped: 0 };
 
   syncing = true;
 
@@ -32,7 +33,6 @@ export async function syncPendingChanges() {
     let skipped = 0;
 
     for (const change of changes) {
-      // PDF-Dateien werden später separat synchronisiert.
       if (change.storeName === "scripts") {
         skipped++;
         continue;
@@ -65,12 +65,11 @@ export async function syncPendingChanges() {
 
       if (error) throw error;
 
-      // Nur den tatsächlich übertragenen Warteschlangen-Eintrag entfernen.
       const currentChanges = await getPendingSyncChanges();
+
       const stillSame = currentChanges.find(
-        item =>
-          item.id === change.id &&
-          item.changedAt === change.changedAt
+        item => item.id === change.id &&
+                item.changedAt === change.changedAt
       );
 
       if (stillSame) {
@@ -80,10 +79,7 @@ export async function syncPendingChanges() {
       uploaded++;
     }
 
-    return {
-      uploaded,
-      skipped
-    };
+    return { uploaded, skipped };
 
   } finally {
     syncing = false;
@@ -95,20 +91,27 @@ export function initSync() {
 
   if (!panel || document.getElementById("sync-button")) return;
 
-  const button = document.createElement("button");
-  button.id = "sync-button";
-  button.type = "button";
-  button.textContent = "Sync to Cloud";
-  button.hidden = true;
+  const syncButton = document.createElement("button");
+  syncButton.id = "sync-button";
+  syncButton.type = "button";
+  syncButton.textContent = "Sync to Cloud";
+  syncButton.hidden = true;
+
+  const uploadButton = document.createElement("button");
+  uploadButton.id = "upload-existing-button";
+  uploadButton.type = "button";
+  uploadButton.textContent = "Upload existing data";
+  uploadButton.hidden = true;
 
   const message = document.createElement("p");
   message.id = "sync-message";
   message.setAttribute("aria-live", "polite");
 
-  panel.append(button, message);
+  panel.append(uploadButton, syncButton, message);
 
   function updateVisibility(session) {
-    button.hidden = !session?.user;
+    syncButton.hidden = !session?.user;
+    uploadButton.hidden = !session?.user;
   }
 
   supabase.auth.getSession().then(({ data, error }) => {
@@ -124,25 +127,51 @@ export function initSync() {
     updateVisibility(session);
   });
 
-  button.addEventListener("click", async () => {
-    button.disabled = true;
+  syncButton.addEventListener("click", async () => {
+    syncButton.disabled = true;
     message.textContent = "Synchronisierung läuft …";
 
     try {
       const result = await syncPendingChanges();
 
       message.textContent =
-        result.uploaded +
-        " Datensätze übertragen. " +
-        result.skipped +
-        " übersprungen (z. B. PDFs).";
+        result.uploaded + " Datensätze übertragen. " +
+        result.skipped + " übersprungen (z. B. PDFs).";
 
     } catch (error) {
       console.error(error);
       message.textContent =
         "Synchronisierung fehlgeschlagen: " + error.message;
     } finally {
-      button.disabled = false;
+      syncButton.disabled = false;
+    }
+  });
+
+  uploadButton.addEventListener("click", async () => {
+    uploadButton.disabled = true;
+    syncButton.disabled = true;
+    message.textContent = "Vorhandene Daten werden vorbereitet …";
+
+    try {
+      const queued = await queueExistingRecordsForSync();
+
+      message.textContent =
+        queued + " lokale Datensätze vorgemerkt. Upload läuft …";
+
+      const result = await syncPendingChanges();
+
+      message.textContent =
+        "Fertig! " + result.uploaded +
+        " Datensätze übertragen. " +
+        result.skipped + " übersprungen (z. B. PDFs).";
+
+    } catch (error) {
+      console.error(error);
+      message.textContent =
+        "Upload fehlgeschlagen: " + error.message;
+    } finally {
+      uploadButton.disabled = false;
+      syncButton.disabled = false;
     }
   });
 }
