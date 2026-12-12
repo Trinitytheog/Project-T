@@ -1,8 +1,21 @@
 
 const DB_NAME = "ProjectTDatabase";
-const DB_VERSION = 5;
+const DB_VERSION = 6;
 
 let database;
+
+const STORE_NAMES = [
+  "subjects",
+  "scripts",
+  "cards",
+  "courses",
+  "lessons",
+  "checkpoints",
+  "attempts",
+  "progress",
+  "studyPlans",
+  "studyTasks"
+];
 
 export function initDatabase() {
   return new Promise((resolve, reject) => {
@@ -10,10 +23,11 @@ export function initDatabase() {
 
     request.onupgradeneeded = (event) => {
       const db = event.target.result;
+      const transaction = request.transaction;
 
       function createStore(name, options, indexes = []) {
         const store = db.objectStoreNames.contains(name)
-          ? request.transaction.objectStore(name)
+          ? transaction.objectStore(name)
           : db.createObjectStore(name, options);
 
         indexes.forEach(([indexName, keyPath, unique = false]) => {
@@ -56,6 +70,11 @@ export function initDatabase() {
         ["date", "date"],
         ["subjectId", "subjectId"]
       ]);
+
+      createStore("syncQueue", { keyPath: "id" }, [
+        ["storeName", "storeName"],
+        ["recordId", "recordId"]
+      ]);
     };
 
     request.onsuccess = () => {
@@ -82,6 +101,30 @@ function getStore(storeName, mode = "readonly") {
   return database.transaction(storeName, mode).objectStore(storeName);
 }
 
+function queueChange(storeName, recordId, operation) {
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(
+      ["syncQueue"],
+      "readwrite"
+    );
+
+    const store = transaction.objectStore("syncQueue");
+    const id = storeName + "::" + recordId;
+
+    store.put({
+      id,
+      storeName,
+      recordId,
+      operation,
+      changedAt: new Date().toISOString()
+    });
+
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error);
+  });
+}
+
 export function getAll(storeName) {
   return new Promise((resolve, reject) => {
     const request = getStore(storeName).getAll();
@@ -98,20 +141,39 @@ export function getRecord(storeName, id) {
   });
 }
 
-export function putRecord(storeName, record) {
-  return new Promise((resolve, reject) => {
-    const request = getStore(storeName, "readwrite").put(record);
+export async function putRecord(storeName, record) {
+  if (!STORE_NAMES.includes(storeName)) {
+    throw new Error("Unbekannter Datenspeicher: " + storeName);
+  }
+
+  const copy = {
+    ...record,
+    updatedAt: new Date().toISOString()
+  };
+
+  await new Promise((resolve, reject) => {
+    const request = getStore(storeName, "readwrite").put(copy);
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
+
+  await queueChange(storeName, copy.id, "upsert");
+
+  return copy.id;
 }
 
-export function deleteRecord(storeName, id) {
-  return new Promise((resolve, reject) => {
+export async function deleteRecord(storeName, id) {
+  if (!STORE_NAMES.includes(storeName)) {
+    throw new Error("Unbekannter Datenspeicher: " + storeName);
+  }
+
+  await new Promise((resolve, reject) => {
     const request = getStore(storeName, "readwrite").delete(id);
     request.onsuccess = () => resolve();
     request.onerror = () => reject(request.error);
   });
+
+  await queueChange(storeName, id, "delete");
 }
 
 export function getByIndex(storeName, indexName, value) {
@@ -125,6 +187,18 @@ export function getByIndex(storeName, indexName, value) {
 
     const request = store.index(indexName).getAll(value);
     request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+export function getPendingSyncChanges() {
+  return getAll("syncQueue");
+}
+
+export async function clearSyncChange(id) {
+  return new Promise((resolve, reject) => {
+    const request = getStore("syncQueue", "readwrite").delete(id);
+    request.onsuccess = () => resolve();
     request.onerror = () => reject(request.error);
   });
 }
@@ -143,25 +217,12 @@ export function replaceAllData(data) {
       return;
     }
 
-    const storeNames = [
-      "subjects",
-      "scripts",
-      "cards",
-      "courses",
-      "lessons",
-      "checkpoints",
-      "attempts",
-      "progress",
-      "studyPlans",
-      "studyTasks"
-    ];
-
     const transaction = database.transaction(
-      storeNames,
+      STORE_NAMES,
       "readwrite"
     );
 
-    for (const storeName of storeNames) {
+    for (const storeName of STORE_NAMES) {
       const store = transaction.objectStore(storeName);
       store.clear();
 
@@ -171,19 +232,11 @@ export function replaceAllData(data) {
     }
 
     transaction.oncomplete = () => resolve();
-
     transaction.onerror = () => {
-      reject(
-        transaction.error ||
-        new Error("Import fehlgeschlagen.")
-      );
+      reject(transaction.error || new Error("Import fehlgeschlagen."));
     };
-
     transaction.onabort = () => {
-      reject(
-        transaction.error ||
-        new Error("Import abgebrochen.")
-      );
+      reject(transaction.error || new Error("Import abgebrochen."));
     };
   });
 }
