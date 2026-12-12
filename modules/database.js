@@ -240,3 +240,20 @@ export function replaceAllData(data) {
     };
   });
 }
+export async function queueExistingRecordsForSync() {
+  let queued = 0;
+
+  for (const storeName of STORE_NAMES) {
+    // PDF-Dateien werden später separat synchronisiert.
+    if (storeName === "scripts") continue;
+
+    const records = await getAll(storeName);
+
+    for (const record of records) {
+      await queueChange(storeName, record.id, "upsert");
+      queued++;
+    }
+  }
+
+  return queued;
+}
