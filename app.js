@@ -20,7 +20,7 @@ async function startProjectT() {
       ["study planner", "./modules/studyPlan.js", "initStudyPlan"],
       ["backup", "./modules/backup.js", "initBackup"],
       ["authentication", "./modules/auth.js", "initAuth"],
-      ["cloud sync", "./modules/sync.js", "initSync"]
+      ["cloud sync", "./modules/sync.js?v=2", "initSync"]
     ];
 
     for (const [name, path, initFunction] of modules) {
