@@ -6,10 +6,13 @@ import {
   makeId
 } from "./database.js";
 
+const AI_URL = "https://project-t-ai.trinitytheog.workers.dev/";
+
 let activeSubjectId = null;
 let reviewCards = [];
 let reviewIndex = 0;
 let showingAnswer = false;
+let generatingCards = false;
 
 export function initFlashcards() {
   const workspace = document.getElementById("workspace");
@@ -44,6 +47,10 @@ export function initFlashcards() {
     if (action === "review-good") await rateCard("good");
 
     if (action === "start-review") await startReview();
+
+    if (action === "generate-ai") {
+      await generateAICards(actionButton);
+    }
 
     if (action === "delete") {
       if (confirm("Diese Karte wirklich löschen?")) {
@@ -83,15 +90,13 @@ export function initFlashcards() {
         });
       }
     } else {
-      const today = getToday();
-
       await putRecord("cards", {
         id: makeId(),
         subjectId: activeSubjectId,
         question,
         answer,
         createdAt: new Date().toISOString(),
-        dueDate: today,
+        dueDate: getToday(),
         interval: 0,
         easeFactor: 2.5,
         repetitions: 0,
@@ -129,11 +134,209 @@ async function getSubjectCards() {
     .sort((a, b) => (a.dueDate || "").localeCompare(b.dueDate || ""));
 }
 
+async function getSubjectReports() {
+  const scripts = await getAll("scripts");
+
+  return scripts.filter(script =>
+    script.subjectId === activeSubjectId &&
+    script.learningReport &&
+    script.learningReport.trim()
+  );
+}
+
+async function askAI(prompt) {
+  const response = await fetch(AI_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ prompt })
+  });
+
+  const result = await response.json();
+
+  if (!response.ok || result.error) {
+    throw new Error(
+      result.details || result.error || "Die KI-Anfrage ist fehlgeschlagen."
+    );
+  }
+
+  if (!result.answer) {
+    throw new Error("Die KI hat keine Antwort zurückgegeben.");
+  }
+
+  return result.answer;
+}
+
+function parseAICards(answer) {
+  let cleaned = answer
+    .replace(/```json/gi, "")
+    .replace(/```/g, "")
+    .trim();
+
+  const firstBracket = cleaned.indexOf("{");
+  const lastBracket = cleaned.lastIndexOf("}");
+
+  if (firstBracket !== -1 && lastBracket !== -1) {
+    cleaned = cleaned.slice(firstBracket, lastBracket + 1);
+  } else {
+    const firstArray = cleaned.indexOf("[");
+    const lastArray = cleaned.lastIndexOf("]");
+
+    if (firstArray !== -1 && lastArray !== -1) {
+      cleaned = cleaned.slice(firstArray, lastArray + 1);
+    }
+  }
+
+  const parsed = JSON.parse(cleaned);
+  const cards = Array.isArray(parsed) ? parsed : parsed.cards;
+
+  if (!Array.isArray(cards)) {
+    throw new Error("Die KI-Antwort enthält keine gültige Kartenliste.");
+  }
+
+  return cards.filter(card =>
+    card &&
+    typeof card.question === "string" &&
+    typeof card.answer === "string" &&
+    card.question.trim() &&
+    card.answer.trim()
+  );
+}
+
+async function generateAICards(button) {
+  if (generatingCards) return;
+
+  generatingCards = true;
+
+  const originalText = button.textContent;
+  button.disabled = true;
+  button.textContent = "✦ KI erstellt deine Karten ...";
+
+  try {
+    const reports = await getSubjectReports();
+
+    if (!reports.length) {
+      alert(
+        "Für dieses Fach gibt es noch keinen gespeicherten Lernbericht. " +
+        "Erstelle zuerst einen AI Summary in deiner Script Library."
+      );
+      return;
+    }
+
+    const reportText = reports.map((script, index) => {
+      return `
+LERNBERICHT ${index + 1}: ${script.name || "Unbenanntes Skript"}
+
+${script.learningReport}
+`;
+    }).join("\n\n");
+
+    const limitedText = reportText.slice(0, 30000);
+
+    const language = reports[0].learningReportLanguage || "Deutsch";
+
+    const prompt = `
+Du bist ein professioneller Tutor für Medizinische Biotechnologie.
+
+Erstelle aus dem folgenden Lernmaterial hochwertige Karteikarten.
+
+SPRACHE: ${language}
+
+ZIEL:
+Die Lernenden sollen den Stoff wirklich verstehen und in einer Klausur anwenden können.
+
+ERSTELLE:
+- ungefähr 12 bis 18 Karteikarten
+- wichtige Definitionen und Fachbegriffe
+- biologische, chemische und biotechnologische Zusammenhänge
+- Mechanismen und Abläufe
+- Ursache-Wirkungs-Beziehungen
+- wichtige Formeln oder Reaktionsgleichungen, falls vorhanden
+- Verständnisfragen und Anwendungsfragen
+
+REGELN:
+- Eine klare Frage pro Karte.
+- Eine präzise, verständliche Antwort.
+- Antworten möglichst kompakt, aber vollständig.
+- Fachbegriffe korrekt verwenden und kurz erklären.
+- Keine unwichtigen Wiederholungen.
+- Keine Informationen erfinden.
+- Verwende ausschließlich das bereitgestellte Lernmaterial.
+- Die Karten sollen für eine Hochschulklausur geeignet sein.
+
+AUSGABE:
+Antworte ausschließlich mit gültigem JSON.
+Keine Markdown-Codeblöcke und keine zusätzlichen Erklärungen.
+
+Verwende exakt dieses Format:
+
+{
+  "cards": [
+    {
+      "question": "Was versteht man unter ...?",
+      "answer": "..."
+    }
+  ]
+}
+
+LERNMATERIAL:
+
+${limitedText}
+`;
+
+    const answer = await askAI(prompt);
+    const generatedCards = parseAICards(answer);
+
+    if (!generatedCards.length) {
+      throw new Error("Es wurden keine gültigen Karteikarten erstellt.");
+    }
+
+    const now = new Date().toISOString();
+
+    for (const card of generatedCards) {
+      await putRecord("cards", {
+        id: makeId(),
+        subjectId: activeSubjectId,
+        question: card.question.trim(),
+        answer: card.answer.trim(),
+        createdAt: now,
+        dueDate: getToday(),
+        interval: 0,
+        easeFactor: 2.5,
+        repetitions: 0,
+        lastReviewed: null,
+        source: "AI",
+        generatedByAI: true
+      });
+    }
+
+    alert(
+      `${generatedCards.length} neue KI-Karteikarten wurden erstellt!`
+    );
+
+    await openFlashcards();
+
+  } catch (error) {
+    console.error("AI Flashcards error:", error);
+    alert("Die KI-Karteikarten konnten nicht erstellt werden:\n\n" + error.message);
+
+  } finally {
+    generatingCards = false;
+    button.disabled = false;
+    button.textContent = originalText;
+  }
+}
+
 async function openFlashcards() {
   const workspace = document.getElementById("workspace");
   const cards = await getSubjectCards();
+  const reports = await getSubjectReports();
+
   const today = getToday();
-  const dueCards = cards.filter(card => !card.dueDate || card.dueDate <= today);
+  const dueCards = cards.filter(card =>
+    !card.dueDate || card.dueDate <= today
+  );
 
   workspace.innerHTML = `
     <section class="panel journey-panel">
@@ -160,7 +363,33 @@ async function openFlashcards() {
       </div>
 
       <div class="panel">
+        <h3>✦ AI Flashcard Generator</h3>
+        <p>
+          Lass Nox aus deinen gespeicherten Lernberichten
+          automatisch Karteikarten erstellen.
+        </p>
+
+        <p>
+          <strong>${reports.length}</strong>
+          Lernberichte verfügbar
+        </p>
+
+        <button class="primary-button"
+          data-flash-action="generate-ai"
+          ${reports.length && !generatingCards ? "" : "disabled"}>
+          ✦ KI-Karteikarten erstellen
+        </button>
+
+        ${!reports.length ? `
+          <p>
+            Erstelle zuerst einen Lernbericht in deiner Script Library.
+          </p>
+        ` : ""}
+      </div>
+
+      <div class="panel">
         <h3>Neue Karte erstellen</h3>
+
         <form id="flashcard-form">
           <input type="hidden" id="flash-edit-id" value="">
 
@@ -194,20 +423,30 @@ async function openFlashcards() {
 
       <div class="panel">
         <h3>Deine Karten</h3>
+
         ${cards.length ? cards.map(card => `
           <div class="flashcard-list-item">
             <div>
               <strong>${escapeHTML(card.question)}</strong>
-              <p>${card.dueDate && card.dueDate <= today
-                ? "Wiederholung fällig"
-                : `Nächste Wiederholung: ${escapeHTML(card.dueDate || "Offen")}`
-              }</p>
+              <p>
+                ${card.generatedByAI ? "✦ KI-Karte · " : ""}
+                ${card.dueDate && card.dueDate <= today
+                  ? "Wiederholung fällig"
+                  : `Nächste Wiederholung: ${escapeHTML(card.dueDate || "Offen")}`
+                }
+              </p>
             </div>
+
             <div class="flashcard-actions">
               <button data-flash-action="edit"
-                data-id="${escapeHTML(card.id)}">Bearbeiten</button>
+                data-id="${escapeHTML(card.id)}">
+                Bearbeiten
+              </button>
+
               <button data-flash-action="delete"
-                data-id="${escapeHTML(card.id)}">Löschen</button>
+                data-id="${escapeHTML(card.id)}">
+                Löschen
+              </button>
             </div>
           </div>
         `).join("") : `
