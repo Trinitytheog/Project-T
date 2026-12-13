@@ -10,7 +10,7 @@ async function startProjectT() {
     await subjects.initSubjects();
 
     const modules = [
-      ["library", "./modules/library.js", "initLibrary"],
+      ["library", "./modules/library.js?v=2", "initLibrary"],
       ["flashcards", "./modules/flashcards.js", "initFlashcards"],
       ["journey", "./modules/journey.js", "initJourney"],
       ["tutor", "./modules/tutor.js?v=2", "initTutor"],
