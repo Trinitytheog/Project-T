@@ -13,7 +13,7 @@ async function startProjectT() {
       ["library", "./modules/library.js", "initLibrary"],
       ["flashcards", "./modules/flashcards.js", "initFlashcards"],
       ["journey", "./modules/journey.js", "initJourney"],
-      ["tutor", "./modules/tutor.js", "initTutor"],
+      ["tutor", "./modules/tutor.js?v=2", "initTutor"],
       ["practice", "./modules/practice.js", "initPractice"],
       ["exams", "./modules/exams.js", "initExams"],
       ["progress", "./modules/progress.js", "initProgress"],
