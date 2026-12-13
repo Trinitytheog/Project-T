@@ -6,11 +6,15 @@ import {
   makeId
 } from "./database.js";
 
-const AI_URL = "https://project-t-ai.trinitysturm26.workers.dev/";
+const AI_URL = "https://project-t-ai.trinitytheog.workers.dev/";
 
 let activeSubjectId = null;
 let activeCourseId = null;
 let feedback = null;
+
+/* =====================================
+   INITIALIZE
+===================================== */
 
 export function initJourney() {
   const workspace = document.getElementById("workspace");
@@ -34,6 +38,24 @@ export function initJourney() {
 
       if (action === "generate") {
         await generateJourney();
+      }
+
+      if (action === "regenerate") {
+        const confirmed = confirm(
+          "Möchtest du diese Lernreise wirklich neu erstellen?\n\n" +
+          "Dein bisheriger Lernfortschritt und deine XP in dieser Lernreise " +
+          "werden zurückgesetzt. Deine Skripte und Karteikarten bleiben erhalten."
+        );
+
+        if (confirmed) {
+          feedback = null;
+          await showGenerationScreen(
+            (await getAll("subjects")).find(
+              item => item.id === activeSubjectId
+            ),
+            true
+          );
+        }
       }
 
       if (action === "continue") {
@@ -192,7 +214,9 @@ async function openJourney(subjectId) {
    GENERATION SCREEN
 ===================================== */
 
-async function showGenerationScreen(subject) {
+async function showGenerationScreen(subject, isRegeneration = false) {
+  if (!subject) return;
+
   const workspace = document.getElementById("workspace");
 
   const scripts = (await getAll("scripts"))
@@ -215,7 +239,7 @@ async function showGenerationScreen(subject) {
 
         <p class="journey-eyebrow">PROJECT T. / KNOWLEDGE WORLD</p>
 
-        <h2>Deine Learning Journey</h2>
+        <h2>${isRegeneration ? "Lernreise erneuern" : "Deine Learning Journey"}</h2>
 
         <h3>Willkommen in deiner ${escapeHTML(subject.name)} Knowledge World.</h3>
 
@@ -254,11 +278,12 @@ async function showGenerationScreen(subject) {
         class="primary-button journey-generate"
         data-journey-action="generate"
         ${readyScripts.length ? "" : "disabled"}>
-        ✦ Meine Lernwelt erschaffen
+        ✦ ${isRegeneration ? "Neue Lernreise erstellen" : "Meine Lernwelt erschaffen"}
       </button>
 
       <p class="journey-note">
         Die KI erstellt deine Lektionen auf Grundlage deiner Lernmaterialien.
+        ${isRegeneration ? "Dein bisheriger Fortschritt wird nach erfolgreicher Erstellung zurückgesetzt." : ""}
       </p>
 
     </section>
@@ -307,35 +332,75 @@ ${script.learningReport || script.extractedText}
     button.innerHTML = "◌ Deine Lernwelt entsteht ...";
   }
 
+  const languageScript = usableScripts.find(
+    script => script.learningReportLanguage
+  );
+
+  const language = languageScript
+    ? languageScript.learningReportLanguage
+    : "Deutsch";
+
   const prompt = `
 Du bist der wissenschaftliche Lerncoach von Project T.
+Du entwickelst hochwertige, fachlich präzise Lernreisen
+für Studierende der Medizinischen Biotechnologie.
 
-Erstelle eine hochwertige, interaktive Learning Journey
-für eine Studentin der Medizinischen Biotechnologie.
+SPRACHE:
+Schreibe die gesamte Lernreise auf ${language}.
+Behalte wichtige wissenschaftliche Fachbegriffe korrekt bei.
 
-WICHTIG:
-- Verwende ausschließlich die Inhalte des Lernmaterials.
+GRUNDREGELN:
+- Verwende ausschließlich Informationen aus dem Lernmaterial.
 - Erfinde keine wissenschaftlichen Fakten.
-- Lasse wichtige Inhalte nicht einfach weg.
-- Erkläre schwierige Inhalte verständlich und Schritt für Schritt.
-- Verwende korrekte Fachbegriffe.
-- Verbinde Grundlagen mit anspruchsvolleren Anwendungen.
-- Die Fragen sollen Verständnis und Anwendung prüfen.
+- Lasse wichtige Inhalte und Zusammenhänge nicht weg.
+- Erkläre schwierige Inhalte zuerst einfach und danach fachlich präzise.
+- Verwende korrekte Fachbegriffe und erkläre sie.
+- Erkläre Ursache und Wirkung Schritt für Schritt.
+- Zeige Zusammenhänge zwischen den einzelnen Themen.
+- Verwende Formeln, Reaktionsgleichungen und Beispiele, wenn sie im Material vorkommen.
+- Unterscheide wichtige Definitionen, Prozesse und Anwendungen.
+- Schreibe kompakt, aber vollständig.
+- Vermeide unnötige Wiederholungen.
+- Die Fragen müssen sich auf das Material beziehen.
+- Prüfe nicht nur Auswendiglernen, sondern auch Verständnis und Anwendung.
 
-ERSTELLE 3 bis 6 logisch aufeinander aufbauende Lektionen.
+AUFBAU DER LERNREISE:
 
-JEDE LEKTION BRAUCHT:
-1. Einen interessanten Titel.
-2. Eine verständliche Einführung.
-3. Eine kompakte, aber vollständige Erklärung.
-4. Drei Learning Checkpoints mit jeweils einer Frage.
-5. Ein Exam Gate mit mindestens drei Prüfungsfragen.
+Erstelle 3 bis 6 logisch aufeinander aufbauende Lektionen.
+Beginne mit den Grundlagen und steigere den Schwierigkeitsgrad sinnvoll.
 
-Jede Frage benötigt:
-- eine klare Fragestellung
-- genau vier Antwortmöglichkeiten
-- den Index der richtigen Antwort (0 bis 3)
-- eine verständliche Erklärung der richtigen Antwort
+JEDE LEKTION MUSS ENTHALTEN:
+
+1. title:
+   Ein kurzer, aussagekräftiger Titel.
+
+2. introduction:
+   Eine verständliche Einführung.
+   Erkläre, worum es geht und warum das Thema wichtig ist.
+
+3. content:
+   Eine strukturierte, fachlich vollständige Erklärung.
+   Verwende sinnvolle Absätze und Aufzählungen.
+   Erkläre Definitionen, Fachbegriffe, Abläufe, Mechanismen,
+   Formeln, Reaktionen und Zusammenhänge, soweit im Material vorhanden.
+
+4. checkpoints:
+   Genau 3 unterschiedliche Verständnisfragen.
+   Die Fragen sollen den Inhalt der Lektion schrittweise prüfen.
+
+5. examQuestions:
+   Mindestens 3 anspruchsvolle Klausurfragen.
+   Prüfe auch Transfer, Anwendung und Zusammenhänge,
+   sofern das Lernmaterial diese Inhalte abdeckt.
+
+REGELN FÜR JEDE FRAGE:
+- Eine eindeutige Fragestellung.
+- Genau vier Antwortmöglichkeiten.
+- Nur eine richtige Antwort.
+- correctIndex muss der Index der richtigen Antwort sein (0 bis 3).
+- Eine verständliche Erklärung, warum die richtige Antwort korrekt ist.
+- Falsche Antwortmöglichkeiten sollen fachlich plausibel sein.
+- Keine doppelten oder nahezu identischen Fragen.
 
 Gib ausschließlich gültiges JSON zurück.
 Kein Markdown und keine zusätzlichen Erklärungen.
@@ -347,10 +412,10 @@ VERWENDE EXAKT DIESE STRUKTUR:
     {
       "title": "Titel",
       "introduction": "Einführung",
-      "content": "Erklärung",
+      "content": "Strukturierte Erklärung",
       "checkpoints": [
         {
-          "title": "Checkpoint-Titel",
+          "title": "Checkpoint 1",
           "question": "Frage",
           "options": [
             "Antwort A",
@@ -360,11 +425,35 @@ VERWENDE EXAKT DIESE STRUKTUR:
           ],
           "correctIndex": 0,
           "explanation": "Erklärung"
+        },
+        {
+          "title": "Checkpoint 2",
+          "question": "Frage",
+          "options": [
+            "Antwort A",
+            "Antwort B",
+            "Antwort C",
+            "Antwort D"
+          ],
+          "correctIndex": 1,
+          "explanation": "Erklärung"
+        },
+        {
+          "title": "Checkpoint 3",
+          "question": "Frage",
+          "options": [
+            "Antwort A",
+            "Antwort B",
+            "Antwort C",
+            "Antwort D"
+          ],
+          "correctIndex": 2,
+          "explanation": "Erklärung"
         }
       ],
       "examQuestions": [
         {
-          "question": "Prüfungsfrage",
+          "question": "Prüfungsfrage 1",
           "options": [
             "Antwort A",
             "Antwort B",
@@ -372,6 +461,28 @@ VERWENDE EXAKT DIESE STRUKTUR:
             "Antwort D"
           ],
           "correctIndex": 0,
+          "explanation": "Erklärung"
+        },
+        {
+          "question": "Prüfungsfrage 2",
+          "options": [
+            "Antwort A",
+            "Antwort B",
+            "Antwort C",
+            "Antwort D"
+          ],
+          "correctIndex": 1,
+          "explanation": "Erklärung"
+        },
+        {
+          "question": "Prüfungsfrage 3",
+          "options": [
+            "Antwort A",
+            "Antwort B",
+            "Antwort C",
+            "Antwort D"
+          ],
+          "correctIndex": 2,
           "explanation": "Erklärung"
         }
       ]
@@ -407,6 +518,7 @@ ${source}
 
     validateJourney(generated);
 
+    // Erst nach erfolgreicher KI-Erstellung werden alte Daten ersetzt.
     const existingLessons = (await getAll("lessons"))
       .filter(item => item.courseId === activeCourseId);
 
@@ -514,24 +626,42 @@ ${source}
 ===================================== */
 
 function validateJourney(data) {
-  if (!data || !Array.isArray(data.lessons) || data.lessons.length < 1) {
-    throw new Error("Die KI hat keine gültigen Lektionen erstellt.");
+  if (
+    !data ||
+    !Array.isArray(data.lessons) ||
+    data.lessons.length < 3 ||
+    data.lessons.length > 6
+  ) {
+    throw new Error(
+      "Die KI muss zwischen 3 und 6 Lektionen erstellen. Bitte versuche es erneut."
+    );
   }
 
   for (const lesson of data.lessons) {
     if (
-      !lesson.title ||
-      !lesson.content ||
+      typeof lesson.title !== "string" ||
+      !lesson.title.trim() ||
+      typeof lesson.introduction !== "string" ||
+      !lesson.introduction.trim() ||
+      typeof lesson.content !== "string" ||
+      !lesson.content.trim() ||
       !Array.isArray(lesson.checkpoints) ||
-      lesson.checkpoints.length < 1 ||
+      lesson.checkpoints.length !== 3 ||
       !Array.isArray(lesson.examQuestions) ||
-      lesson.examQuestions.length < 2
+      lesson.examQuestions.length < 3
     ) {
-      throw new Error("Eine Lektion enthält unvollständige Daten.");
+      throw new Error(
+        "Eine Lektion enthält unvollständige Daten. Bitte erstelle die Lernreise erneut."
+      );
     }
 
-    for (const question of lesson.checkpoints) validateQuestion(question);
-    for (const question of lesson.examQuestions) validateQuestion(question);
+    for (const question of lesson.checkpoints) {
+      validateQuestion(question);
+    }
+
+    for (const question of lesson.examQuestions) {
+      validateQuestion(question);
+    }
   }
 }
 
@@ -539,11 +669,17 @@ function validateQuestion(question) {
   if (
     !question ||
     typeof question.question !== "string" ||
+    !question.question.trim() ||
     !Array.isArray(question.options) ||
     question.options.length !== 4 ||
+    question.options.some(
+      option => typeof option !== "string" || !option.trim()
+    ) ||
     !Number.isInteger(question.correctIndex) ||
     question.correctIndex < 0 ||
-    question.correctIndex > 3
+    question.correctIndex > 3 ||
+    typeof question.explanation !== "string" ||
+    !question.explanation.trim()
   ) {
     throw new Error("Eine KI-Frage hat ein ungültiges Format.");
   }
@@ -671,6 +807,11 @@ async function renderJourney() {
               </div>
             `
       }
+
+      <button class="secondary-button"
+        data-journey-action="regenerate">
+        ↻ Lernreise neu erstellen
+      </button>
 
     </section>
   `;
