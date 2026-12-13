@@ -27,7 +27,15 @@ async function uploadScriptFile(user, record) {
   const file = record.file;
 
   if (!file || typeof file.arrayBuffer !== "function") {
-    throw new Error("Die PDF-Datei wurde lokal nicht gefunden.");
+    throw new Error(
+      "Die PDF-Datei wurde nicht korrekt aus IndexedDB geladen."
+    );
+  }
+
+  const buffer = await file.arrayBuffer();
+
+  if (!buffer || buffer.byteLength === 0) {
+    throw new Error("Die gespeicherte PDF ist leer.");
   }
 
   const fileName = encodeURIComponent(
@@ -36,11 +44,15 @@ async function uploadScriptFile(user, record) {
 
   const filePath = `${user.id}/${record.id}/${fileName}`;
 
+  const fileBlob = new Blob([buffer], {
+    type: file.type || "application/pdf"
+  });
+
   const { error } = await supabase.storage
     .from(STORAGE_BUCKET)
-    .upload(filePath, file, {
+    .upload(filePath, fileBlob, {
       upsert: true,
-      contentType: file.type || "application/pdf"
+      contentType: "application/pdf"
     });
 
   if (error) throw error;
