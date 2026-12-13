@@ -8,7 +8,34 @@ import {
   queueExistingRecordsForSync
 } from "./database.js";
 
+const STORAGE_BUCKET = "project-t-files";
+
 let syncing = false;
+
+async function uploadScriptFile(user, record) {
+  const file = record.file;
+
+  if (!file || typeof file.arrayBuffer !== "function") {
+    return record.cloudFilePath || null;
+  }
+
+  const fileName = encodeURIComponent(
+    file.name || record.name || "document.pdf"
+  );
+
+  const filePath = `${user.id}/${record.id}/${fileName}`;
+
+  const { error } = await supabase.storage
+    .from(STORAGE_BUCKET)
+    .upload(filePath, file, {
+      upsert: true,
+      contentType: file.type || "application/pdf"
+    });
+
+  if (error) throw error;
+
+  return filePath;
+}
 
 export async function syncPendingChanges() {
   if (syncing) return { uploaded: 0, skipped: 0 };
@@ -33,11 +60,6 @@ export async function syncPendingChanges() {
     let skipped = 0;
 
     for (const change of changes) {
-      if (change.storeName === "scripts") {
-        skipped++;
-        continue;
-      }
-
       const isDeleted = change.operation === "delete";
 
       const record = isDeleted
@@ -49,11 +71,24 @@ export async function syncPendingChanges() {
         continue;
       }
 
+      let cloudData = record;
+
+      if (change.storeName === "scripts" && !isDeleted) {
+        const filePath = await uploadScriptFile(user, record);
+
+        const { file, ...metadata } = record;
+
+        cloudData = {
+          ...metadata,
+          cloudFilePath: filePath
+        };
+      }
+
       const cloudRecord = {
         user_id: user.id,
         store_name: change.storeName,
         record_id: change.recordId,
-        data: record,
+        data: cloudData,
         is_deleted: isDeleted
       };
 
@@ -68,8 +103,9 @@ export async function syncPendingChanges() {
       const currentChanges = await getPendingSyncChanges();
 
       const stillSame = currentChanges.find(
-        item => item.id === change.id &&
-                item.changedAt === change.changedAt
+        item =>
+          item.id === change.id &&
+          item.changedAt === change.changedAt
       );
 
       if (stillSame) {
@@ -136,7 +172,7 @@ export function initSync() {
 
       message.textContent =
         result.uploaded + " Datensätze übertragen. " +
-        result.skipped + " übersprungen (z. B. PDFs).";
+        result.skipped + " übersprungen.";
 
     } catch (error) {
       console.error(error);
@@ -156,14 +192,14 @@ export function initSync() {
       const queued = await queueExistingRecordsForSync();
 
       message.textContent =
-        queued + " lokale Datensätze vorgemerkt. Upload läuft …";
+        queued + " Datensätze vorgemerkt. Upload läuft …";
 
       const result = await syncPendingChanges();
 
       message.textContent =
         "Fertig! " + result.uploaded +
         " Datensätze übertragen. " +
-        result.skipped + " übersprungen (z. B. PDFs).";
+        result.skipped + " übersprungen.";
 
     } catch (error) {
       console.error(error);
