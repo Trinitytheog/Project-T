@@ -12,7 +12,7 @@ async function startProjectT() {
     const modules = [
       ["library", "./modules/library.js?v=2", "initLibrary"],
       ["flashcards", "./modules/flashcards.js", "initFlashcards"],
-      ["journey", "./modules/journey.js", "initJourney"],
+      ["journey", "./modules/journey.js?v=3", "initJourney"],
       ["tutor", "./modules/tutor.js?v=2", "initTutor"],
       ["practice", "./modules/practice.js", "initPractice"],
       ["exams", "./modules/exams.js", "initExams"],
