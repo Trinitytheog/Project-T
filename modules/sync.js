@@ -2,6 +2,7 @@
 import { supabase } from "./supabase.js";
 
 import {
+  getAll,
   getRecord,
   getPendingSyncChanges,
   clearSyncChange,
@@ -12,11 +13,21 @@ const STORAGE_BUCKET = "project-t-files";
 
 let syncing = false;
 
+async function getLoggedInUser() {
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw error;
+
+  const user = data.session?.user;
+  if (!user) throw new Error("Bitte melde dich zuerst an.");
+
+  return user;
+}
+
 async function uploadScriptFile(user, record) {
   const file = record.file;
 
   if (!file || typeof file.arrayBuffer !== "function") {
-    return record.cloudFilePath || null;
+    throw new Error("Die PDF-Datei wurde lokal nicht gefunden.");
   }
 
   const fileName = encodeURIComponent(
@@ -37,23 +48,39 @@ async function uploadScriptFile(user, record) {
   return filePath;
 }
 
+async function testOnePdfUpload() {
+  const user = await getLoggedInUser();
+  const scripts = await getAll("scripts");
+
+  const pdfs = scripts
+    .filter(record =>
+      record.file &&
+      typeof record.file.arrayBuffer === "function"
+    )
+    .sort((a, b) =>
+      new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+    );
+
+  if (pdfs.length === 0) {
+    throw new Error("Keine gespeicherte PDF-Datei gefunden.");
+  }
+
+  const record = pdfs[0];
+  const filePath = await uploadScriptFile(user, record);
+
+  return {
+    name: record.name || "PDF",
+    path: filePath
+  };
+}
+
 export async function syncPendingChanges() {
   if (syncing) return { uploaded: 0, skipped: 0 };
 
   syncing = true;
 
   try {
-    const { data: sessionData, error: sessionError } =
-      await supabase.auth.getSession();
-
-    if (sessionError) throw sessionError;
-
-    const user = sessionData.session?.user;
-
-    if (!user) {
-      throw new Error("Bitte melde dich zuerst an.");
-    }
-
+    const user = await getLoggedInUser();
     const changes = await getPendingSyncChanges();
 
     let uploaded = 0;
@@ -75,7 +102,6 @@ export async function syncPendingChanges() {
 
       if (change.storeName === "scripts" && !isDeleted) {
         const filePath = await uploadScriptFile(user, record);
-
         const { file, ...metadata } = record;
 
         cloudData = {
@@ -127,6 +153,12 @@ export function initSync() {
 
   if (!panel || document.getElementById("sync-button")) return;
 
+  const testButton = document.createElement("button");
+  testButton.id = "test-pdf-upload-button";
+  testButton.type = "button";
+  testButton.textContent = "Test one PDF upload";
+  testButton.hidden = true;
+
   const syncButton = document.createElement("button");
   syncButton.id = "sync-button";
   syncButton.type = "button";
@@ -143,9 +175,10 @@ export function initSync() {
   message.id = "sync-message";
   message.setAttribute("aria-live", "polite");
 
-  panel.append(uploadButton, syncButton, message);
+  panel.append(testButton, uploadButton, syncButton, message);
 
   function updateVisibility(session) {
+    testButton.hidden = !session?.user;
     syncButton.hidden = !session?.user;
     uploadButton.hidden = !session?.user;
   }
@@ -161,6 +194,25 @@ export function initSync() {
 
   supabase.auth.onAuthStateChange((_event, session) => {
     updateVisibility(session);
+  });
+
+  testButton.addEventListener("click", async () => {
+    testButton.disabled = true;
+    message.textContent = "Eine PDF wird hochgeladen …";
+
+    try {
+      const result = await testOnePdfUpload();
+
+      message.textContent =
+        "PDF erfolgreich hochgeladen: " + result.name;
+
+    } catch (error) {
+      console.error(error);
+      message.textContent =
+        "PDF-Upload fehlgeschlagen: " + error.message;
+    } finally {
+      testButton.disabled = false;
+    }
   });
 
   syncButton.addEventListener("click", async () => {
