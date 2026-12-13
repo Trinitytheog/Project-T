@@ -8,6 +8,8 @@ import {
 
 const AI_URL = "https://project-t-ai.trinitysturm26.workers.dev/";
 
+const CHUNK_SIZE = 16000;
+
 let pdfjs = null;
 let activeSubjectId = null;
 
@@ -48,7 +50,9 @@ async function getSubjectScripts() {
 
   return scripts
     .filter(script => script.subjectId === activeSubjectId)
-    .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+    .sort((a, b) =>
+      new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+    );
 }
 
 export function initLibrary() {
@@ -170,27 +174,41 @@ async function renderLibrary() {
         ${scripts.length ? scripts.map(script => `
           <article class="panel library-item">
             <h3>${escapeHTML(script.name)}</h3>
-            <p>${formatSize(script.size)} · ${script.pageCount || "?"} Seiten</p>
+
+            <p>
+              ${formatSize(script.size)} ·
+              ${script.pageCount || "?"} Seiten
+            </p>
 
             <div class="library-actions">
               <button data-library-action="open-pdf"
-                data-id="${escapeHTML(script.id)}">PDF öffnen</button>
+                data-id="${escapeHTML(script.id)}">
+                PDF öffnen
+              </button>
 
               <button data-library-action="extract"
                 data-id="${escapeHTML(script.id)}">
-                ${script.extractedText ? "Text erneut auslesen" : "Text erkennen"}
+                ${script.extractedText
+                  ? "Text erneut auslesen"
+                  : "Text erkennen"}
               </button>
 
               <button data-library-action="summarize"
                 data-id="${escapeHTML(script.id)}">
-                ${script.learningReport ? "AI Summary erneuern" : "AI Summary erstellen"}
+                ${script.learningReport
+                  ? "AI Summary erneuern"
+                  : "AI Summary erstellen"}
               </button>
 
               <button data-library-action="rename"
-                data-id="${escapeHTML(script.id)}">Umbenennen</button>
+                data-id="${escapeHTML(script.id)}">
+                Umbenennen
+              </button>
 
               <button data-library-action="delete"
-                data-id="${escapeHTML(script.id)}">Löschen</button>
+                data-id="${escapeHTML(script.id)}">
+                Löschen
+              </button>
             </div>
 
             ${script.extractedText ? `
@@ -202,7 +220,8 @@ async function renderLibrary() {
 
             ${script.learningReport ? `
               <details class="summary-view" open>
-                <summary>AI Summary ansehen</summary>
+                <summary>AI Learning Report ansehen</summary>
+
                 <div class="summary-content">
                   <textarea
                     id="summary-editor-${escapeHTML(script.id)}"
@@ -245,8 +264,10 @@ async function uploadFiles(files) {
   if (!files || !files.length) return;
 
   for (const file of files) {
-    if (file.type !== "application/pdf" &&
-        !file.name.toLowerCase().endsWith(".pdf")) {
+    if (
+      file.type !== "application/pdf" &&
+      !file.name.toLowerCase().endsWith(".pdf")
+    ) {
       alert("Bitte lade nur PDF-Dateien hoch.");
       continue;
     }
@@ -269,6 +290,7 @@ async function uploadFiles(files) {
 
 async function openPDF(id) {
   const script = await getScript(id);
+
   if (!script || !script.file) {
     alert("Die PDF-Datei wurde nicht gefunden.");
     return;
@@ -299,7 +321,11 @@ async function extractText(id) {
 
     let fullText = "";
 
-    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+    for (
+      let pageNumber = 1;
+      pageNumber <= pdf.numPages;
+      pageNumber++
+    ) {
       const page = await pdf.getPage(pageNumber);
       const content = await page.getTextContent();
 
@@ -320,26 +346,226 @@ async function extractText(id) {
 
   } catch (error) {
     console.error(error);
-    alert("Der PDF-Text konnte nicht ausgelesen werden: " + error.message);
+
+    alert(
+      "Der PDF-Text konnte nicht ausgelesen werden: " +
+      error.message
+    );
   }
+}
+
+/* Teilt lange Skripte in kleinere Abschnitte auf. */
+function splitTextIntoChunks(text) {
+  const pages = text.split(/(?=--- Seite \d+ ---)/g);
+
+  const chunks = [];
+  let currentChunk = "";
+
+  for (const page of pages) {
+    const cleanPage = page.trim();
+    if (!cleanPage) continue;
+
+    if (cleanPage.length > CHUNK_SIZE) {
+      if (currentChunk) {
+        chunks.push(currentChunk);
+        currentChunk = "";
+      }
+
+      const paragraphs = cleanPage.split(/\n\s*\n/g);
+      let pageChunk = "";
+
+      for (const paragraph of paragraphs) {
+        const part = paragraph.trim();
+        if (!part) continue;
+
+        if (
+          pageChunk &&
+          (pageChunk.length + part.length + 2 > CHUNK_SIZE)
+        ) {
+          chunks.push(pageChunk);
+          pageChunk = "";
+        }
+
+        if (part.length > CHUNK_SIZE) {
+          for (let i = 0; i < part.length; i += CHUNK_SIZE) {
+            if (pageChunk) {
+              chunks.push(pageChunk);
+              pageChunk = "";
+            }
+
+            chunks.push(part.slice(i, i + CHUNK_SIZE));
+          }
+        } else {
+          pageChunk += (pageChunk ? "\n\n" : "") + part;
+        }
+      }
+
+      if (pageChunk) chunks.push(pageChunk);
+      continue;
+    }
+
+    if (
+      currentChunk &&
+      currentChunk.length + cleanPage.length + 2 > CHUNK_SIZE
+    ) {
+      chunks.push(currentChunk);
+      currentChunk = "";
+    }
+
+    currentChunk += (currentChunk ? "\n\n" : "") + cleanPage;
+  }
+
+  if (currentChunk) chunks.push(currentChunk);
+
+  return chunks;
+}
+
+/* Sendet eine Anfrage an die Project-T-KI. */
+async function askAI(prompt) {
+  const response = await fetch(AI_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ prompt })
+  });
+
+  const result = await response.json();
+
+  if (!response.ok || !result.answer) {
+    throw new Error(
+      result.details ||
+      result.error ||
+      "Keine Antwort von der KI erhalten."
+    );
+  }
+
+  return result.answer.trim();
+}
+
+/* Erstellt Lernnotizen aus einem einzelnen Skriptabschnitt. */
+function buildChunkPrompt(text, language, index, total, scriptName) {
+  return `
+Du bist die wissenschaftliche Lern-KI von Project T.,
+einer Lernplattform für Medizinische Biotechnologie.
+
+AUFGABE:
+Analysiere den folgenden Abschnitt eines Vorlesungsskripts.
+Erstelle daraus ausführliche, strukturierte Lernnotizen.
+
+SKRIPT:
+${scriptName}
+
+ABSCHNITT:
+${index} von ${total}
+
+AUSGABESPRACHE:
+${language}
+
+ANFORDERUNGEN:
+- Erfasse alle fachlich relevanten Inhalte dieses Abschnitts.
+- Verwende klare Überschriften und kurze Stichpunkte.
+- Erkläre Fachbegriffe verständlich und präzise.
+- Übernimm wichtige Definitionen.
+- Erhalte Formeln und Reaktionsgleichungen korrekt.
+- Beschreibe Mechanismen und Abläufe Schritt für Schritt.
+- Erkläre Ursache-Wirkungs-Zusammenhänge.
+- Erhalte wichtige Beispiele und Vergleiche aus dem Skript.
+- Lass keine relevanten Inhalte weg.
+- Erfinde keine Informationen.
+- Bewahre wichtige englische Fachbegriffe zusätzlich, wenn sinnvoll.
+- Verweise nicht auf Inhalte anderer Abschnitte, die du nicht kennst.
+- Schreibe kompakt, aber nicht so kurz, dass Lerninhalte verloren gehen.
+
+Gib ausschließlich die Lernnotizen für diesen Abschnitt aus.
+
+QUELLTEXT:
+${text}
+`;
+}
+
+/* Erstellt den endgültigen Lernbericht aus allen Abschnittsnotizen. */
+function buildFinalPrompt(notes, language, scriptName) {
+  return `
+Du bist die AI Learning Engine von Project T.,
+einer wissenschaftlichen Lernplattform für Medizinische Biotechnologie.
+
+Erstelle aus den folgenden Abschnittsnotizen einen vollständigen,
+einheitlichen und klausurorientierten Lernbericht.
+
+SKRIPT:
+${scriptName}
+
+AUSGABESPRACHE:
+${language}
+
+STRUKTUR:
+
+# 1. INHALTSÜBERSICHT
+Eine übersichtliche Gliederung aller Themen.
+
+# 2. LERNBERICHT
+
+Ordne alle Inhalte sinnvoll nach Themen.
+
+Verwende:
+- kurze, verständliche Erklärungen
+- klare Überschriften und Unterüberschriften
+- präzise Definitionen
+- korrekte Fachbegriffe
+- wichtige Formeln und Reaktionsgleichungen
+- Schritt-für-Schritt-Erklärungen von Mechanismen
+- Ursache-Wirkungs-Zusammenhänge
+- Tabellen für sinnvolle Vergleiche
+
+# 3. KLAUSURWISSEN
+
+Fasse die besonders wichtigen Definitionen, Formeln,
+Mechanismen und Zusammenhänge zusammen.
+
+# 4. VERSTÄNDNIS-CHECK
+
+Formuliere einige zentrale Fragen, mit denen man prüfen kann,
+ob man die wichtigsten Inhalte verstanden hat.
+Gib die Antworten hier noch nicht vor.
+
+# 5. KURZFAZIT
+
+Eine kompakte Wiederholung der wichtigsten Erkenntnisse.
+
+WICHTIGE REGELN:
+- Verwende ausschließlich Informationen aus den bereitgestellten Notizen.
+- Bewahre alle fachlich relevanten Themen.
+- Fasse Wiederholungen zusammen.
+- Vereinfache die Sprache, ohne Fachinhalte zu verfälschen.
+- Erfinde keine Informationen.
+- Kennzeichne Unklarheiten.
+- Bewahre Formeln, Einheiten und Reaktionsgleichungen korrekt.
+- Schreibe übersichtlich und lernfreundlich.
+- Antworte vollständig in der gewünschten Sprache.
+- Behalte wichtige Original-Fachbegriffe bei.
+
+ABSCHNITTSNOTIZEN:
+
+${notes}
+`;
 }
 
 async function createSummary(id) {
   const script = await getScript(id);
   if (!script) return;
 
-  if (!script.extractedText) {
+  if (!script.extractedText || !script.extractedText.trim()) {
     alert("Bitte lies zuerst den Text aus dem PDF aus.");
     return;
   }
 
-  if (script.extractedText.length > 75000) {
-    alert(
-      "Dieses Skript ist für eine einzelne Anfrage zu lang. " +
-      "Wir werden später eine Funktion ergänzen, die große Skripte in Abschnitte aufteilt."
-    );
-    return;
-  }
+  const language = prompt(
+    "In welcher Sprache soll dein Lernbericht erstellt werden?",
+    "Deutsch"
+  );
+
+  if (!language || !language.trim()) return;
 
   const button = getWorkspace().querySelector(
     `[data-library-action="summarize"][data-id="${CSS.escape(id)}"]`
@@ -347,82 +573,132 @@ async function createSummary(id) {
 
   if (button) {
     button.disabled = true;
-    button.textContent = "AI Summary wird erstellt …";
+    button.textContent = "Lernbericht wird vorbereitet …";
   }
 
-  const prompt = `
-Du bist die AI Summary von Project T., einer wissenschaftlichen Lernplattform für Medizinische Biotechnologie.
+  try {
+    const chunks = splitTextIntoChunks(script.extractedText);
 
-Erstelle aus dem folgenden Vorlesungsskript eine kompakte, übersichtliche und klausurorientierte Zusammenfassung.
+    if (!chunks.length) {
+      throw new Error("Im PDF wurde kein lesbarer Text gefunden.");
+    }
 
-ZIEL:
-Die Zusammenfassung soll deutlich kürzer als das Original sein, aber alle fachlich relevanten Lerninhalte enthalten. Orientiere dich ungefähr an 10–20 % der ursprünglichen Textmenge, sofern das ohne fachliche Informationsverluste möglich ist.
+    let finalReport = "";
+
+    if (chunks.length === 1) {
+      if (button) {
+        button.textContent = "AI Learning Report wird erstellt …";
+      }
+
+      const promptText = `
+Du bist die AI Learning Engine von Project T.,
+einer wissenschaftlichen Lernplattform für Medizinische Biotechnologie.
+
+Erstelle einen vollständigen, klausurorientierten Lernbericht
+aus dem folgenden Vorlesungsskript.
+
+AUSGABESPRACHE: ${language}
 
 STRUKTUR:
 
-1. INHALTSÜBERSICHT
-Kurze Gliederung aller behandelten Themen.
+# 1. INHALTSÜBERSICHT
+Gliedere alle behandelten Themen.
 
-2. ZUSAMMENFASSUNG
+# 2. LERNBERICHT
 - Klare Überschriften und Unterüberschriften.
-- Kurze Stichpunkte statt langer Fließtexte.
-- Fachbegriffe mit einfachen, präzisen Definitionen.
+- Kurze, verständliche Erklärungen.
+- Präzise Definitionen und Fachbegriffe.
 - Wichtige Formeln und Reaktionsgleichungen.
-- Mechanismen und Abläufe in nachvollziehbaren Schritten.
+- Mechanismen und Abläufe Schritt für Schritt.
 - Ursache-Wirkungs-Zusammenhänge.
-- Tabellen, wenn sie Inhalte sinnvoll vergleichen.
-- Beispiele nur, wenn sie im Skript enthalten sind.
+- Tabellen für sinnvolle Vergleiche.
+- Beispiele aus dem Skript.
 
-3. KLAUSURWISSEN
-Die wichtigsten Definitionen, Formeln, Prozesse und Zusammenhänge.
+# 3. KLAUSURWISSEN
+Die wichtigsten Definitionen, Formeln und Zusammenhänge.
 
-4. KURZFAZIT
-Eine kompakte Wiederholung der wichtigsten Erkenntnisse.
+# 4. VERSTÄNDNIS-CHECK
+Einige wichtige Fragen ohne Antworten.
+
+# 5. KURZFAZIT
+Die zentralen Erkenntnisse auf einen Blick.
 
 REGELN:
-- Verwende ausschließlich das bereitgestellte Skript.
+- Verwende ausschließlich das Skript.
 - Lasse keine fachlich relevanten Themen aus.
-- Entferne Wiederholungen, lange Einleitungen und unnötige Ausschmückungen.
 - Vereinfache die Sprache, aber behalte korrekte Fachbegriffe.
 - Erfinde keine Informationen.
-- Kennzeichne unklare oder im Skript fehlende Informationen.
-- Schreibe übersichtlich und lernfreundlich.
-- Antworte auf Deutsch, auch wenn das Original auf Englisch ist.
+- Erhalte Formeln und Einheiten korrekt.
+- Bewahre wichtige Original-Fachbegriffe.
+- Schreibe übersichtlich und klausurorientiert.
 
 SKRIPT:
 ${script.extractedText}
 `;
 
-  try {
-    const response = await fetch(AI_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({ prompt })
-    });
+      finalReport = await askAI(promptText);
 
-    const result = await response.json();
+    } else {
+      const notes = [];
 
-    if (!response.ok || !result.answer) {
-      throw new Error(result.error || result.details || "Keine Antwort von der KI erhalten.");
+      for (let i = 0; i < chunks.length; i++) {
+        if (button) {
+          button.textContent =
+            `Abschnitt ${i + 1}/${chunks.length} wird analysiert …`;
+        }
+
+        const chunkPrompt = buildChunkPrompt(
+          chunks[i],
+          language.trim(),
+          i + 1,
+          chunks.length,
+          script.name
+        );
+
+        const result = await askAI(chunkPrompt);
+
+        notes.push(
+          `ABSCHNITT ${i + 1}:\n${result}`
+        );
+      }
+
+      if (button) {
+        button.textContent = "Lernbericht wird zusammengeführt …";
+      }
+
+      finalReport = await askAI(
+        buildFinalPrompt(
+          notes.join("\n\n"),
+          language.trim(),
+          script.name
+        )
+      );
     }
 
-    script.learningReport = result.answer;
+    script.learningReport = finalReport;
+    script.learningReportLanguage = language.trim();
     script.learningReportAt = new Date().toISOString();
 
     await putRecord("scripts", script);
 
-    alert("Deine AI Summary wurde erstellt und gespeichert.");
+    alert(
+      "Dein AI Learning Report wurde erstellt und gespeichert!\n\n" +
+      "Verarbeitete Abschnitte: " + chunks.length
+    );
+
     await renderLibrary();
 
   } catch (error) {
     console.error(error);
-    alert("Die AI Summary konnte nicht erstellt werden: " + error.message);
+
+    alert(
+      "Der Lernbericht konnte nicht erstellt werden:\n" +
+      error.message
+    );
 
     if (button) {
       button.disabled = false;
-      button.textContent = "AI Summary erstellen";
+      button.textContent = "AI Summary erneut versuchen";
     }
   }
 }
@@ -432,9 +708,11 @@ function toggleSummaryEditor(id) {
   if (!editor) return;
 
   const article = editor.closest(".summary-content");
+
   const saveButton = article.querySelector(
     '[data-library-action="save-summary"]'
   );
+
   const editButton = article.querySelector(
     '[data-library-action="edit-summary"]'
   );
@@ -458,6 +736,7 @@ async function saveSummary(id) {
   await putRecord("scripts", script);
 
   alert("Deine Änderungen wurden gespeichert.");
+
   await renderLibrary();
 }
 
@@ -465,12 +744,16 @@ async function renameScript(id) {
   const script = await getScript(id);
   if (!script) return;
 
-  const newName = prompt("Neuer Name für dein Skript:", script.name);
+  const newName = prompt(
+    "Neuer Name für dein Skript:",
+    script.name
+  );
+
   if (!newName || !newName.trim()) return;
 
   script.name = newName.trim();
-  await putRecord("scripts", script);
 
+  await putRecord("scripts", script);
   await renderLibrary();
 }
 
